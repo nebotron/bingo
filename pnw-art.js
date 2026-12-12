@@ -1310,99 +1310,6 @@
     return ctx;
   }
 
-  // ---------- birds as line art ----------
-
-  // Smooth curve through points (Catmull-Rom as Béziers).
-  function smooth(ctx, pts, closed) {
-    const n = pts.length;
-    const at = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
-    ctx.beginPath();
-    ctx.moveTo(...pts[0]);
-    for (let i = 0; i < (closed ? n : n - 1); i++) {
-      const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
-      ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
-        p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
-    }
-    if (closed) ctx.closePath();
-  }
-  const WHITE = "#ffffff", BLACK = "#111111";
-  function shape(ctx, pts, color) { smooth(ctx, pts, true); ctx.fillStyle = color || WHITE; ctx.fill(); }
-  function line(ctx, pts, w) { smooth(ctx, pts, false); ctx.lineWidth = w || 6; ctx.stroke(); }
-  function dot(ctx, x, y, r, color) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); }
-
-  // Drawn in the units of a ~900px reference photo, facing right, the bird
-  // upright with its tail down to the left; (gx, gy) is where its feet grip
-  // and k reference units make one unit of the drawing.
-  function birdFrame(ctx, gx, gy, k) {
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = BLACK;
-    ctx.scale(1 / k, 1 / k);
-    ctx.translate(-gx, -gy);
-  }
-
-  // Toes wrapped round a perch running up to the right through the grip
-  // point (gx, gy); the leg comes down from `hip`.
-  function feet(ctx, hip, gx, gy) {
-    ctx.save();
-    ctx.translate(gx - 452, gy - 576);
-    line(ctx, [[hip[0] - gx + 452, hip[1] - gy + 576], [462, 568], [452, 576]], 9);
-    line(ctx, [[452, 576], [472, 566], [486, 552], [484, 540]], 6);
-    line(ctx, [[452, 576], [470, 574], [482, 566]], 6);
-    line(ctx, [[452, 576], [440, 588], [446, 602], [458, 600]], 6);
-    ctx.restore();
-  }
-
-  // Cedar waxwing, after a reference photo: one outline for the crest, head,
-  // body and tapering tail, the folded wing as a single contour, an open
-  // mask round the eye and a line across the tail's waxy tip.
-  function waxwingLine(ctx) {
-    ctx.save();
-    birdFrame(ctx, 450, 575, 17);
-    shape(ctx, [
-      [598, 208], [622, 192], [636, 184], [630, 160], [606, 142], [584, 128],
-      [570, 102], [556, 92], [544, 76], [524, 70], [510, 56], [488, 60], [466, 62], [440, 76], [408, 90],
-      [446, 108], [472, 134], [470, 165], [442, 215], [396, 285], [340, 372], [288, 460], [256, 540], [246, 610],
-      [236, 700], [222, 780], [208, 838], [246, 850], [258, 790], [276, 712], [304, 642],
-      [342, 640], [402, 612], [468, 576], [528, 540], [568, 480], [586, 400], [592, 320], [590, 252],
-    ]);
-    line(ctx, [[470, 292], [460, 362], [438, 434], [398, 504], [340, 562], [286, 606], [244, 640]], 10); // wing
-    line(ctx, [[212, 816], [252, 828]], 7); // waxy tail tip
-    feet(ctx, [474, 566], 452, 576);
-    shape(ctx, [[508, 146], [536, 146], [572, 152], [610, 154], [632, 160], [640, 182], [612, 190], [584, 198], [552, 196], [530, 184], [514, 166]]);
-    dot(ctx, 558, 172, 12, BLACK);
-    dot(ctx, 553, 167, 4, WHITE);
-    shape(ctx, [[630, 160], [656, 162], [676, 172], [650, 178], [636, 180]]);
-    shape(ctx, [[636, 180], [664, 176], [650, 186], [634, 188]]);
-    ctx.restore();
-  }
-
-  // Song sparrow, after a reference photo: plump and round-headed with a
-  // stout conical bill, the folded wing as one contour, the cheek patch and
-  // the streaks on its breast outlined for colouring.
-  function sparrowLine(ctx) {
-    ctx.save();
-    birdFrame(ctx, 555, 600, 19);
-    shape(ctx, [
-      [704, 206], [712, 196], [712, 162], [700, 140], [668, 116], [626, 106], [584, 114], [548, 136], [524, 164], [500, 196],
-      [462, 228], [412, 268], [362, 330], [318, 400], [284, 470], [262, 540], [254, 600],
-      [240, 680], [220, 760], [206, 808], [248, 818], [262, 762], [284, 690], [314, 644],
-      [350, 640], [400, 616], [452, 600], [520, 574], [590, 532], [650, 474], [698, 402], [716, 322], [712, 258], [702, 226],
-    ]);
-    line(ctx, [[612, 262], [596, 340], [566, 412], [516, 480], [450, 536], [380, 586], [318, 634]], 10); // wing
-    feet(ctx, [526, 572], 555, 600);
-    line(ctx, [[600, 152], [636, 170], [652, 196], [636, 214], [604, 212]], 8); // edge of the cheek patch
-    for (const [x, y] of [[690, 296], [660, 318], [694, 352], [664, 372], [632, 352], [676, 414], [644, 428], [610, 410], [652, 470], [618, 480], [586, 462]]) {
-      shape(ctx, [[x + 2, y - 18], [x + 7, y + 2], [x, y + 14], [x - 6, y + 2]]);
-    }
-    dot(ctx, 662, 150, 16, WHITE);
-    dot(ctx, 662, 150, 12, BLACK);
-    dot(ctx, 657, 145, 4, WHITE);
-    shape(ctx, [[712, 162], [746, 170], [786, 186], [748, 186], [714, 184]]);
-    shape(ctx, [[714, 184], [752, 188], [778, 190], [744, 196], [712, 198]]);
-    ctx.restore();
-  }
-
   // ---------- the bingo board ----------
 
   // Padding for the card content when the art frames the board: wider sides
@@ -1415,7 +1322,7 @@
   // A thimbleberry cane that frames the board: it rises from the ground up
   // each side, just outside the board, turns the top corners and meets over
   // the middle. Leaves, flowers and berries grow only on its outer side; the
-  // top stays bare, and a bird clings to each top corner.
+  // top stays bare, for the birds (see birdSpots) to perch on its corners.
   function layoutBoard(ctx, W, H, m, b) {
     const { s } = m;
     const off = 8 * s, rad = 16 * s, step = 2.5 * s;
@@ -1454,25 +1361,31 @@
       });
     }
     groundLayer(ctx, W, H, m);
-    clingingBird(ctx, W, m, b, 1, sparrowLine);
-    clingingBird(ctx, W, m, b, -1, waxwingLine);
   }
 
-  // A bird gripping a top corner of the frame, leaning in over the board.
-  function clingingBird(ctx, W, m, b, dir, bird) {
-    const { s } = m;
+  // The birds are line-art pictures made from photos (tools/birds.py), placed
+  // by the caller. Each PNG's size, its grip point (where the feet hold the
+  // perch) and how many PNG pixels make one unit of the drawing (`per`).
+  const BIRD_ART = {
+    sparrow: { src: "birds/sparrow.png", w: 1222, h: 1537, gx: 759, gy: 993, per: 38, dir: 1 },
+    waxwing: { src: "birds/waxwing.png", w: 1046, h: 1628, gx: 429, gy: 1071, per: 34, dir: -1 },
+  };
+  const BIRD_SCALE = 2.1;
+
+  // Where each bird goes on a card framed by `layoutBoard`: the sparrow on
+  // the top left corner, the waxwing on the top right, feet on the cane.
+  function birdSpots(W, H, b) {
+    const s = boardMetrics(W, H).s;
     const off = 8 * s, rad = 16 * s;
-    const cx = dir > 0 ? b.x - off + rad : b.x + b.w + off - rad, cy = b.y - off + rad;
-    const a = dir > 0 ? Math.PI * 1.25 : Math.PI * 1.75;
-    const fx = cx + Math.cos(a) * rad, fy = cy + Math.sin(a) * rad;
-    ctx.save();
-    ctx.translate(fx - dir * 1 * s, fy);
-    ctx.rotate(dir * BIRD_TILT);
-    ctx.scale(dir * s * BIRD_SCALE, s * BIRD_SCALE);
-    bird(ctx);
-    ctx.restore();
+    return Object.entries(BIRD_ART).map(([name, art]) => {
+      const dir = art.dir;
+      const cx = dir > 0 ? b.x - off + rad : b.x + b.w + off - rad, cy = b.y - off + rad;
+      const a = dir > 0 ? Math.PI * 1.25 : Math.PI * 1.75;
+      const fx = cx + Math.cos(a) * rad - dir * s, fy = cy + Math.sin(a) * rad;
+      const k = (s * BIRD_SCALE) / art.per;
+      return { name, src: art.src, x: fx - art.gx * k, y: fy - art.gy * k, w: art.w * k, h: art.h * k };
+    });
   }
-  const BIRD_TILT = 0, BIRD_SCALE = 2.1;
 
   const LAYOUTS = { vine: layoutVine, canes: layoutCanes, cedar: layoutCedar, corners: layoutCorners };
 
@@ -1623,7 +1536,7 @@
   }
 
   window.PnwArt = {
-    drawBorder, metrics, boardMetrics, drawFloralFrame, floralMetrics, layout: "vine",
+    drawBorder, metrics, boardMetrics, birdSpots, drawFloralFrame, floralMetrics, layout: "vine",
     parts: { thimbleLeaf, thimbleFlower, thimbleBud, thimbleBerry, swordFrond, amanita, chanterelle, mycena, songSparrow, cedarWaxwing, cedarSpray },
   };
 })();

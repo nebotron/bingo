@@ -2,6 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "bingo-card-maker:v1";
+  // This script's ?v= version, reused to refresh the bird pictures with it.
+  const BIRDS_V = (document.currentScript && new URL(document.currentScript.src).searchParams.get("v")) || "1";
   const SAVE_VERSION = 2;
   const $ = (id) => document.getElementById(id);
   const fields = ["title", "rules", "clues", "free", "useFree", "titleFont", "clueFont",
@@ -537,12 +539,31 @@
 
   // The illustrated border (pnw-art.js), drawn as vector paths and placed
   // on each card as a reusable PDF object.
-  // `board` is the grid's square on the card, which the art frames.
+  // `board` is the grid's square on the card, which the art frames; the
+  // birds on its corners are pictures, added once per PDF and reused.
   function drawBorder(doc, x, y, w, h, board) {
     const key = [w, h, board.x, board.y, board.w].map((v) => v.toFixed(2)).join("x");
     window.PdfCanvas.placeArt(doc, `pnw-${key}`, w, h, x, y, false,
       (ctx) => window.PnwArt.drawBorder(ctx, w, h, null, board));
+    for (const b of window.PnwArt.birdSpots(w, h, board)) {
+      if (birdImages[b.name]) doc.addImage(birdImages[b.name], "PNG", x + b.x, y + b.y, b.w, b.h, `bird-${b.name}`, "FAST");
+    }
   }
+
+  // The bird pictures as data URLs, loaded before the first PDF is built.
+  const birdImages = {};
+  const birdsReady = Promise.all(["sparrow", "waxwing"].map(async (name) => {
+    try {
+      const blob = await (await fetch(`birds/${name}.png?v=${BIRDS_V}`)).blob();
+      birdImages[name] = await new Promise((done) => {
+        const r = new FileReader();
+        r.onload = () => done(r.result);
+        r.readAsDataURL(blob);
+      });
+    } catch (e) {
+      console.warn("Could not load the bird picture", name, e);
+    }
+  }));
 
   // `label` is the footer text (or ""); `place` marks the card's position in a
   // composite picture as { cols, rows, c, r }, drawn as a small map.
@@ -665,6 +686,7 @@
 
 
   async function buildPdf(s, cards) {
+    await birdsReady;
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: "pt", format: s.paper, orientation: "portrait", compress: true, floatPrecision: 2 });
     const fonts = {
