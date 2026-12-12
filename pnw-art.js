@@ -212,7 +212,7 @@
     ctx.stroke();
     ctx.fillStyle = C.stamen;
     ctx.beginPath();
-    for (const [x, y] of tips) {
+    if (!ctx.ink) for (const [x, y] of tips) {
       ctx.moveTo(x + D * 0.016, y);
       ctx.arc(x, y, D * 0.016, 0, Math.PI * 2);
     }
@@ -269,11 +269,11 @@
     }
     ctx.fillStyle = C.berry;
     ctx.beginPath();
-    for (const [x, y] of cells) { ctx.moveTo(x + dr, y); ctx.arc(x, y, dr, 0, Math.PI * 2); }
+    if (!ctx.ink) for (const [x, y] of cells) { ctx.moveTo(x + dr, y); ctx.arc(x, y, dr, 0, Math.PI * 2); }
     ctx.fill();
     ctx.fillStyle = C.berryLight;
     ctx.beginPath();
-    for (const [x, y] of cells) { ctx.moveTo(x - dr * 0.1, y - dr * 0.35); ctx.arc(x - dr * 0.35, y - dr * 0.35, dr * 0.25, 0, Math.PI * 2); }
+    if (!ctx.ink) for (const [x, y] of cells) { ctx.moveTo(x - dr * 0.1, y - dr * 0.35); ctx.arc(x - dr * 0.35, y - dr * 0.35, dr * 0.25, 0, Math.PI * 2); }
     ctx.fill();
     ctx.restore();
     ctx.fillStyle = C.sepal;
@@ -299,6 +299,13 @@
       ctx.beginPath();
       pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     };
+    if (ctx.ink) { // line art: one outlined stem
+      path();
+      ctx.strokeStyle = C.cane;
+      ctx.lineWidth = w * 1.3;
+      ctx.stroke();
+      return;
+    }
     path();
     ctx.strokeStyle = C.caneDark;
     ctx.lineWidth = w * 1.3;
@@ -1021,7 +1028,7 @@
     let side = 1, n = 0;
     for (let d = opts.start || 18 * s; d < total - (opts.end || 12 * s); d += (opts.gap || 44) * s * (0.85 + r() * 0.3), n++) {
       const p = pointAt(path, d);
-      side = -side;
+      side = opts.outward ? 1 : -side;
       nodes.push({ p, side, n });
       if (opts.skip && opts.skip(p)) continue;
       // Turn the stalk forward along the cane and toward the chosen side.
@@ -1029,8 +1036,8 @@
       const inA = Math.atan2(p.ny, p.nx);
       let diff = (side < 0 ? inA : inA + Math.PI) - fwd;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      const a = fwd + diff * 0.55;
-      const size = (side < 0 ? 30 : 25) * s * (opts.scale || 1) * (0.85 + r() * 0.3);
+      const a = fwd + diff * (opts.lean || 0.55);
+      const size = (opts.outward ? 27.5 : side < 0 ? 30 : 25) * s * (opts.scale || 1) * (0.85 + r() * 0.3);
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(a + Math.PI / 2);
@@ -1216,6 +1223,164 @@
     perchedBird(ctx, W, m, -1, cedarWaxwing);
   }
 
+
+  // ---------- line art ----------
+
+  // Wraps a canvas context so the art comes out as black-and-white line art,
+  // like a colouring book: every filled shape is painted white with a black
+  // outline, strokes turn black (wide ones become outlined bands), soft
+  // shading is dropped and only the darkest fills (eyes, the waxwing's mask)
+  // stay solid black. `lw` is the outline width in the target's units.
+  function inkCtx(base, lw) {
+    let M = [1, 0, 0, 1, 0, 0];
+    const stack = [];
+    const mul = (n) => {
+      const a = M;
+      M = [a[0] * n[0] + a[2] * n[1], a[1] * n[0] + a[3] * n[1], a[0] * n[2] + a[2] * n[3],
+        a[1] * n[2] + a[3] * n[3], a[0] * n[4] + a[2] * n[5] + a[4], a[1] * n[4] + a[3] * n[5] + a[5]];
+    };
+    const scale = () => Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || 1;
+    const lum = (c) => {
+      const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || "");
+      if (!m) return 1;
+      return (0.3 * parseInt(m[1], 16) + 0.59 * parseInt(m[2], 16) + 0.11 * parseInt(m[3], 16)) / 255;
+    };
+    // The extent of the current path, so small shapes get finer outlines.
+    let box = [Infinity, Infinity, -Infinity, -Infinity];
+    const add = (x, y) => {
+      const X = M[0] * x + M[2] * y + M[4], Y = M[1] * x + M[3] * y + M[5];
+      box = [Math.min(box[0], X), Math.min(box[1], Y), Math.max(box[2], X), Math.max(box[3], Y)];
+    };
+    let fill = "#000000", strokeC = "#000000", width = 1, alpha = 1;
+    const outline = (w) => {
+      base.strokeStyle = "#000000";
+      base.lineWidth = w / scale();
+      base.stroke();
+    };
+    const ctx = {
+      ink: true,
+      save() { stack.push({ M: M.slice(), fill, strokeC, width, alpha }); base.save(); },
+      restore() {
+        const o = stack.pop();
+        if (o) ({ M, fill, strokeC, width, alpha } = o);
+        base.restore();
+      },
+      translate(x, y) { mul([1, 0, 0, 1, x, y]); base.translate(x, y); },
+      rotate(a) { const c = Math.cos(a), s = Math.sin(a); mul([c, s, -s, c, 0, 0]); base.rotate(a); },
+      scale(x, y) { mul([x, 0, 0, y, 0, 0]); base.scale(x, y); },
+      transform(a, b, c, d, e, f) { mul([a, b, c, d, e, f]); base.transform(a, b, c, d, e, f); },
+      beginPath() { box = [Infinity, Infinity, -Infinity, -Infinity]; base.beginPath(); },
+      closePath() { base.closePath(); },
+      moveTo(x, y) { add(x, y); base.moveTo(x, y); },
+      lineTo(x, y) { add(x, y); base.lineTo(x, y); },
+      bezierCurveTo(...a) { add(a[4], a[5]); base.bezierCurveTo(...a); },
+      quadraticCurveTo(...a) { add(a[2], a[3]); base.quadraticCurveTo(...a); },
+      arc(...a) { add(a[0] - a[2], a[1] - a[2]); add(a[0] + a[2], a[1] + a[2]); base.arc(...a); },
+      ellipse(...a) { const r = Math.max(a[2], a[3]); add(a[0] - r, a[1] - r); add(a[0] + r, a[1] + r); base.ellipse(...a); },
+      clip() { base.clip(); },
+      fill() {
+        if (alpha < 0.9) return;
+        base.lineJoin = "round";
+        if (lum(fill) < 0.13) { base.fillStyle = "#000000"; base.fill(); return; }
+        base.fillStyle = "#ffffff";
+        base.fill();
+        const size = Math.min(box[2] - box[0], box[3] - box[1]);
+        outline(Math.min(lw, Math.max(lw * 0.35, size * 0.1)));
+      },
+      stroke() {
+        if (alpha < 0.9) return;
+        const wd = width * scale();
+        if (wd > lw * 2.4) {
+          outline(wd);
+          base.strokeStyle = "#ffffff";
+          base.lineWidth = (wd - 2 * lw) / scale();
+          base.stroke();
+        } else {
+          outline(Math.min(Math.max(wd, lw * 0.4), lw));
+        }
+      },
+    };
+    const prop = (name, get, set) => Object.defineProperty(ctx, name, { get, set });
+    prop("fillStyle", () => fill, (v) => { fill = v; });
+    prop("strokeStyle", () => strokeC, (v) => { strokeC = v; });
+    prop("lineWidth", () => width, (v) => { width = v; });
+    prop("globalAlpha", () => alpha, (v) => { alpha = v; });
+    prop("lineCap", () => base.lineCap, (v) => { base.lineCap = v; });
+    prop("lineJoin", () => base.lineJoin, (v) => { base.lineJoin = v; });
+    return ctx;
+  }
+
+  // ---------- the bingo board ----------
+
+  // Padding for the card content when the art frames the board: wider sides
+  // for the leaves.
+  function boardMetrics(W, H) {
+    const m = metrics(W, H);
+    return { ...m, side: 70 * m.s };
+  }
+
+  // A thimbleberry cane that frames the board: it rises from the ground up
+  // each side, just outside the board, turns the top corners and meets over
+  // the middle. Leaves, flowers and berries grow only on its outer side; the
+  // top stays bare, and a bird clings to each top corner.
+  function layoutBoard(ctx, W, H, m, b) {
+    const { s } = m;
+    const off = 8 * s, rad = 16 * s, step = 2.5 * s;
+    const top = b.y - off;
+    const groundY = H - 8 * s;
+    for (const dir of [1, -1]) {
+      // Built for the left side, mirrored for the right.
+      const x0 = dir > 0 ? b.x - off : W - (b.x + b.w + off);
+      const xEnd = W / 2 + 4 * s;
+      const raw = [];
+      for (let y = groundY; y > top + rad; y -= step) raw.push([x0, y]);
+      for (let a = Math.PI; a < Math.PI * 1.5; a += step / rad) raw.push([x0 + rad + Math.cos(a) * rad, top + rad + Math.sin(a) * rad]);
+      for (let x = x0 + rad; x < xEnd; x += step) raw.push([x, top]);
+      const path = [];
+      let d = 0;
+      for (let i = 0; i < raw.length; i++) {
+        const p = raw[i], q = raw[Math.min(i + 1, raw.length - 1)], o = raw[Math.max(i - 1, 0)];
+        if (i) d += Math.hypot(p[0] - raw[i - 1][0], p[1] - raw[i - 1][1]);
+        const tx = q[0] - o[0], ty = q[1] - o[1], tl = Math.hypot(tx, ty) || 1;
+        const nx = -ty / tl, ny = tx / tl; // inward normal
+        const w = Math.sin(d / (40 * s) + dir) * 1.3 * s;
+        const x = p[0] + nx * w, y = p[1] + ny * w;
+        path.push({ x: dir > 0 ? x : W - x, y, nx: dir * nx, ny, tx: (dir * tx) / tl, ty: ty / tl, d });
+      }
+      strokeCane(ctx, path, 2.2 * s);
+      const leafy = (p) => p.y > top + 70 * s && p.y < b.y + b.h - 10 * s;
+      const nodes = leavesAlong(ctx, path, s, {
+        seed: dir > 0 ? 41 : 42, gap: 38, start: 20 * s, outward: true, lean: 0.45, scale: 1.45,
+        skip: (p) => !leafy(p),
+      });
+      nodes.forEach(({ p, n }) => {
+        if (!leafy(p) || p.y < top + 100 * s) return;
+        const out = Math.atan2(-p.ny, -p.nx) + dir * 0.5;
+        if (n % 3 === 1) cluster(ctx, p.x, p.y, out, s, n % 2 ? ["flower", "bud"] : ["bud", "flower"], 1500 + n * dir);
+        else if (n % 6 === 2) cluster(ctx, p.x, p.y, out, s, ["berry", "berry"], 1600 + n * dir);
+      });
+    }
+    groundLayer(ctx, W, H, m);
+    clingingBird(ctx, W, m, b, 1, songSparrow);
+    clingingBird(ctx, W, m, b, -1, cedarWaxwing);
+  }
+
+  // A bird gripping a top corner of the frame, leaning in over the board.
+  function clingingBird(ctx, W, m, b, dir, bird) {
+    const { s } = m;
+    const off = 8 * s, rad = 16 * s;
+    const cx = dir > 0 ? b.x - off + rad : b.x + b.w + off - rad, cy = b.y - off + rad;
+    const a = dir > 0 ? Math.PI * 1.25 : Math.PI * 1.75;
+    const fx = cx + Math.cos(a) * rad, fy = cy + Math.sin(a) * rad;
+    ctx.save();
+    ctx.translate(fx - dir * 1 * s, fy);
+    ctx.rotate(dir * BIRD_TILT);
+    ctx.scale(dir * s * BIRD_SCALE, s * BIRD_SCALE);
+    bird(ctx);
+    ctx.restore();
+  }
+  const BIRD_TILT = -0.6, BIRD_SCALE = 1.5;
+
   const LAYOUTS = { vine: layoutVine, canes: layoutCanes, cedar: layoutCedar, corners: layoutCorners };
 
   // ---------- floral frame (used by the name cards) ----------
@@ -1350,14 +1515,22 @@
     ctx.restore();
   }
 
-  function drawBorder(ctx, W, H, layout) {
+  // With `board` (the grid's rectangle on the card), the art is line art
+  // framing that board; without it, the coloured border of `layout`.
+  function drawBorder(ctx, W, H, layout, board) {
+    if (board) {
+      const m = boardMetrics(W, H), b = board;
+      const key = `board:${W}x${H}:${[b.x, b.y, b.w, b.h].map((v) => v.toFixed(1))}`;
+      drawFitted(ctx, key, W, H, m.s, (c) => layoutBoard(c.ink ? c : inkCtx(c, 1.25 * m.s), W, H, m, b));
+      return;
+    }
     const m = metrics(W, H);
     const fn = LAYOUTS[layout || window.PnwArt.layout] || layoutVine;
     drawFitted(ctx, `${fn.name}:${W}x${H}`, W, H, m.s, (c) => fn(c, W, H, m));
   }
 
   window.PnwArt = {
-    drawBorder, metrics, drawFloralFrame, floralMetrics, layout: "vine",
+    drawBorder, metrics, boardMetrics, drawFloralFrame, floralMetrics, layout: "vine",
     parts: { thimbleLeaf, thimbleFlower, thimbleBud, thimbleBerry, swordFrond, amanita, chanterelle, mycena, songSparrow, cedarWaxwing, cedarSpray },
   };
 })();

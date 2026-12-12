@@ -537,16 +537,18 @@
 
   // The illustrated border (pnw-art.js), drawn as vector paths and placed
   // on each card as a reusable PDF object.
-  function drawBorder(doc, x, y, w, h) {
-    window.PdfCanvas.placeArt(doc, `pnw-${w.toFixed(2)}x${h.toFixed(2)}`, w, h, x, y, false,
-      (ctx) => window.PnwArt.drawBorder(ctx, w, h));
+  // `board` is the grid's square on the card, which the art frames.
+  function drawBorder(doc, x, y, w, h, board) {
+    const key = [w, h, board.x, board.y, board.w].map((v) => v.toFixed(2)).join("x");
+    window.PdfCanvas.placeArt(doc, `pnw-${key}`, w, h, x, y, false,
+      (ctx) => window.PnwArt.drawBorder(ctx, w, h, null, board));
   }
 
   // `label` is the footer text (or ""); `place` marks the card's position in a
   // composite picture as { cols, rows, c, r }, drawn as a small map.
   function drawCard(doc, fonts, card, s, label, place, x, y, w, h) {
     const n = s.size;
-    const m = window.PnwArt.metrics(w, h);
+    const m = s.border === "none" ? window.PnwArt.metrics(w, h) : window.PnwArt.boardMetrics(w, h);
     const u = Math.min(w / 100, h / 120);
     const gap = Math.min(2.2 * u, 10);
     const padT = m.top, padB = m.bottom, padX = m.side;
@@ -570,7 +572,11 @@
     const side = Math.max(0, Math.min(innerW, h - padT - padB - fixed));
     let cursor = y + padT + (h - padT - padB - fixed - side) / 2;
 
-    if (s.border !== "none") drawBorder(doc, x, y, w, h);
+    // The art goes down first, framing where the grid will sit.
+    if (s.border !== "none") {
+      const gyArt = cursor + (s.title ? titleH + gap : 0) + rulesH;
+      drawBorder(doc, x, y, w, h, { x: cx - side / 2 - x, y: gyArt - y, w: side, h: side });
+    }
 
     if (s.title) {
       doc.setTextColor(...INK);
