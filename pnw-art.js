@@ -1310,6 +1310,137 @@
     return ctx;
   }
 
+  // ---------- birds as line art ----------
+
+  // Smooth curve through points (Catmull-Rom as Béziers).
+  function smooth(ctx, pts, closed) {
+    const n = pts.length;
+    const at = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+    ctx.beginPath();
+    ctx.moveTo(...pts[0]);
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+      ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+        p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+    }
+    if (closed) ctx.closePath();
+  }
+  const WHITE = "#ffffff", BLACK = "#111111";
+  function shape(ctx, pts, color) { smooth(ctx, pts, true); ctx.fillStyle = color || WHITE; ctx.fill(); }
+  function line(ctx, pts, w) { smooth(ctx, pts, false); ctx.lineWidth = w || 6; ctx.stroke(); }
+  function dot(ctx, x, y, r, color) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); }
+
+  // Drawn in the units of a ~900px reference photo, facing right, the bird
+  // upright with its tail down to the left; (450, 575) is where its feet grip.
+  function birdFrame(ctx) {
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = BLACK;
+    ctx.scale(1 / 17, 1 / 17);
+    ctx.translate(-450, -575);
+  }
+
+  // Toes wrapped round a perch running up to the right through the grip point.
+  function feet(ctx, hip) {
+    line(ctx, [hip, [462, 568], [452, 576]], 9);
+    line(ctx, [[452, 574], [472, 566], [486, 552], [484, 540]], 6);
+    line(ctx, [[452, 574], [470, 574], [482, 566]], 6);
+    line(ctx, [[452, 574], [440, 586], [446, 600], [458, 598]], 6);
+  }
+
+  // Cedar waxwing: sleek, with a swept-back crest, a black mask edged in
+  // white, a folded wing with a pale stripe and a square, yellow-tipped tail.
+  function waxwingLine(ctx) {
+    ctx.save();
+    birdFrame(ctx);
+    // tail, behind the body
+    shape(ctx, [[262, 585], [246, 680], [228, 770], [208, 830], [222, 842], [238, 844], [252, 800], [270, 710], [302, 620]]);
+    shape(ctx, [[210, 822], [242, 830], [238, 846], [207, 842]]);
+    line(ctx, [[276, 620], [250, 720], [226, 822]], 5);
+    line(ctx, [[292, 640], [266, 730], [244, 818]], 4);
+    // head and body in one outline, crest included
+    shape(ctx, [
+      [598, 208], [622, 192], [636, 184], [630, 160], [606, 142], [584, 128],
+      [572, 108], [552, 90], [544, 98], [528, 72], [516, 82], [496, 58], [486, 72], [462, 66], [458, 80], [432, 90], [424, 98],
+      [452, 112], [474, 136], [470, 165], [442, 215], [396, 285], [340, 372], [288, 460], [254, 540], [250, 598],
+      [292, 626], [342, 640], [402, 612], [468, 576], [528, 540], [568, 480], [586, 400], [592, 320], [590, 252],
+    ]);
+    feet(ctx, [474, 566]);
+    // crest strands
+    for (const pts of [[[588, 140], [560, 112], [522, 86]], [[566, 136], [520, 102], [478, 78]], [[546, 140], [498, 108], [446, 94]], [[530, 146], [492, 124], [458, 112]]]) line(ctx, pts, 4);
+    // the folded wing
+    shape(ctx, [[468, 292], [458, 360], [436, 432], [398, 502], [340, 560], [282, 602], [236, 632], [244, 590], [262, 520], [300, 440], [350, 362], [404, 302], [442, 282]]);
+    line(ctx, [[454, 380], [404, 468], [334, 540], [262, 600]], 5);   // edge of the grey flight feathers
+    line(ctx, [[424, 410], [360, 500], [292, 572], [246, 615]], 4);
+    line(ctx, [[392, 450], [324, 530], [264, 590]], 4);
+    shape(ctx, [[282, 452], [272, 486], [256, 528], [248, 552], [258, 520], [270, 482]]); // pale stripe
+    for (const [x, y] of [[452, 318], [434, 340], [414, 362]]) line(ctx, [[x, y], [x - 10, y + 18], [x - 28, y + 22]], 4); // coverts
+    // flank and belly
+    line(ctx, [[548, 470], [520, 512], [482, 548]], 4);
+    line(ctx, [[392, 612], [340, 632], [300, 628]], 4);
+    for (const [x, y] of [[572, 300], [566, 352], [556, 404], [532, 454], [574, 250]]) line(ctx, [[x, y], [x - 8, y + 14], [x - 20, y + 20]], 3.5);
+    // mask, edged in white above the bill and below the cheek
+    shape(ctx, [[508, 146], [536, 146], [572, 152], [610, 154], [632, 160], [640, 182], [612, 190], [584, 198], [552, 196], [530, 184], [514, 166]], BLACK);
+    shape(ctx, [[606, 148], [630, 156], [626, 160], [602, 153]]);
+    shape(ctx, [[530, 188], [558, 200], [598, 196], [596, 204], [556, 208], [528, 196]]);
+    dot(ctx, 558, 172, 15, WHITE);
+    dot(ctx, 558, 172, 12, BLACK);
+    dot(ctx, 553, 167, 4, WHITE);
+    // bill
+    shape(ctx, [[630, 160], [656, 162], [676, 172], [650, 178], [636, 180]]);
+    shape(ctx, [[636, 180], [664, 176], [650, 186], [634, 188]]);
+    ctx.restore();
+  }
+
+  // Song sparrow: plump and round-headed, with a stout conical bill, striped
+  // head, dark whisker stripe, a streaked breast with a central spot and a
+  // long rounded tail.
+  function sparrowLine(ctx) {
+    ctx.save();
+    birdFrame(ctx);
+    shape(ctx, [[270, 585], [248, 690], [228, 790], [214, 846], [226, 870], [248, 868], [262, 830], [284, 720], [310, 622]]);
+    line(ctx, [[288, 612], [256, 740], [232, 862]], 5);
+    line(ctx, [[274, 640], [246, 750], [222, 850]], 4);
+    for (let y = 680; y < 850; y += 34) line(ctx, [[262 - (y - 680) * 0.2, y], [278 - (y - 680) * 0.2, y + 6]], 3);
+    shape(ctx, [
+      [596, 214], [604, 204], [600, 184], [586, 164], [558, 144], [522, 140], [490, 152], [466, 184],
+      [430, 240], [380, 312], [330, 392], [290, 472], [262, 552], [258, 600],
+      [300, 628], [360, 640], [430, 612], [496, 576], [552, 534], [590, 468], [606, 390], [604, 312], [594, 256], [590, 230],
+    ]);
+    feet(ctx, [480, 566]);
+    // head stripes: crown, brow, the stripe behind the eye, whisker
+    line(ctx, [[588, 166], [556, 158], [520, 160], [488, 170]], 4);
+    line(ctx, [[598, 182], [572, 176], [540, 178], [496, 190]], 4);
+    shape(ctx, [[574, 194], [544, 196], [510, 204], [482, 210], [512, 198], [546, 190]], BLACK);
+    line(ctx, [[600, 208], [572, 222], [536, 230], [506, 226]], 4);
+    shape(ctx, [[594, 226], [584, 252], [570, 282], [582, 258], [590, 238]], BLACK);
+    dot(ctx, 563, 186, 15, WHITE);
+    dot(ctx, 563, 186, 12, BLACK);
+    dot(ctx, 558, 181, 4, WHITE);
+    // bill
+    shape(ctx, [[600, 184], [624, 188], [644, 198], [604, 201]]);
+    shape(ctx, [[604, 201], [640, 200], [624, 208], [602, 211]]);
+    // wing with scalloped coverts and long tertials
+    shape(ctx, [[472, 270], [456, 340], [430, 412], [390, 482], [336, 546], [284, 592], [252, 618], [262, 576], [280, 500], [320, 420], [370, 340], [420, 282], [452, 262]]);
+    for (let k = 0; k < 4; k++) {
+      const x = 462 - k * 20, y = 330 + k * 24;
+      line(ctx, [[x, y], [x - 10, y + 16], [x - 28, y + 18]], 4);
+    }
+    line(ctx, [[436, 400], [380, 476], [318, 550], [262, 606]], 4);
+    line(ctx, [[414, 408], [356, 484], [296, 556]], 4);
+    line(ctx, [[392, 420], [334, 494], [280, 560]], 4);
+    line(ctx, [[372, 520], [330, 566], [282, 600]], 4);
+    for (const [x, y] of [[452, 232], [424, 262], [404, 292], [382, 322]]) line(ctx, [[x, y], [x - 8, y + 16]], 4); // back streaks
+    // breast streaks round a central spot
+    shape(ctx, [[566, 300], [584, 302], [586, 322], [570, 330], [560, 316]], BLACK);
+    for (const [x, y] of [[590, 270], [560, 262], [534, 292], [598, 340], [548, 340], [520, 354], [584, 386], [556, 398], [524, 410],
+      [494, 428], [566, 440], [534, 458], [502, 474], [472, 500], [540, 500], [508, 516]]) {
+      shape(ctx, [[x, y - 16], [x + 5, y], [x, y + 12], [x - 5, y]], BLACK);
+    }
+    line(ctx, [[400, 612], [350, 630], [304, 626]], 4);
+    ctx.restore();
+  }
+
   // ---------- the bingo board ----------
 
   // Padding for the card content when the art frames the board: wider sides
@@ -1361,8 +1492,8 @@
       });
     }
     groundLayer(ctx, W, H, m);
-    clingingBird(ctx, W, m, b, 1, songSparrow);
-    clingingBird(ctx, W, m, b, -1, cedarWaxwing);
+    clingingBird(ctx, W, m, b, 1, sparrowLine);
+    clingingBird(ctx, W, m, b, -1, waxwingLine);
   }
 
   // A bird gripping a top corner of the frame, leaning in over the board.
@@ -1379,7 +1510,7 @@
     bird(ctx);
     ctx.restore();
   }
-  const BIRD_TILT = -0.6, BIRD_SCALE = 1.5;
+  const BIRD_TILT = 0, BIRD_SCALE = 2.1;
 
   const LAYOUTS = { vine: layoutVine, canes: layoutCanes, cedar: layoutCedar, corners: layoutCorners };
 
