@@ -1363,12 +1363,13 @@
     groundLayer(ctx, W, H, m);
   }
 
-  // The birds are line-art pictures made from photos (tools/birds.py), placed
-  // by the caller. Each PNG's size, its grip point (where the feet hold the
+  // The birds are line-art pictures, placed by the caller: the sparrow made
+  // from a photo (tools/birds.py), the waxwing from a finished drawing
+  // (tools/bird_drawing.py, grip at 428, 685 in the drawing). Each PNG's size, its grip point (where the feet hold the
   // perch) and how many PNG pixels make one unit of the drawing (`per`).
   const BIRD_ART = {
     sparrow: { src: "birds/sparrow.png", w: 1222, h: 1537, gx: 759, gy: 993, per: 38, dir: 1 },
-    waxwing: { src: "birds/waxwing.png", w: 1046, h: 1628, gx: 429, gy: 1071, per: 34, dir: -1 },
+    waxwing: { src: "birds/waxwing.png", w: 1073, h: 1696, gx: 534, gy: 1338, per: 35, dir: -1 },
   };
   const BIRD_SCALE = 2.1;
 
