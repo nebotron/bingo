@@ -2,8 +2,8 @@
   "use strict";
 
   const STORAGE_KEY = "bingo-card-maker:v1";
-  // This script's ?v= version, reused to refresh the bird pictures with it.
-  const BIRDS_V = (document.currentScript && new URL(document.currentScript.src).searchParams.get("v")) || "1";
+  // This script's ?v= version, reused to refresh the border picture with it.
+  const ASSET_V = (document.currentScript && new URL(document.currentScript.src).searchParams.get("v")) || "1";
   const SAVE_VERSION = 2;
   const $ = (id) => document.getElementById(id);
   const fields = ["title", "rules", "clues", "free", "useFree", "titleFont", "clueFont",
@@ -537,44 +537,53 @@
   const GREEN = [47, 93, 70];   // grid lines, explanation and free space
   const MUTED = [122, 138, 128];
 
-  // The illustrated border (pnw-art.js), drawn as vector paths and placed
-  // on each card as a reusable PDF object.
-  // `board` is the grid's square on the card, which the art frames; the
-  // birds on its corners are pictures, added once per PDF and reused.
-  function drawBorder(doc, x, y, w, h, board) {
-    const key = [w, h, board.x, board.y, board.w].map((v) => v.toFixed(2)).join("x");
-    window.PdfCanvas.placeArt(doc, `pnw-${key}`, w, h, x, y, false,
-      (ctx) => window.PnwArt.drawBorder(ctx, w, h, null, board));
-    for (const b of window.PnwArt.birdSpots(w, h, board)) {
-      if (birdImages[b.name]) doc.addImage(birdImages[b.name], "PNG", x + b.x, y + b.y, b.w, b.h, `bird-${b.name}`, "FAST");
-    }
-  }
+  // The illustrated border: a line-art picture of thimbleberry, birds, ferns
+  // and mushrooms, fitted to each card. Its open areas, as fractions of the
+  // picture, hold the title (between the birds), the grid (between the
+  // vines) and the footer (above the ground).
+  const BORDER_ART = {
+    src: "art/thimbleberry-border.png", w: 1800, h: 2377,
+    title: { x0: 0.35, x1: 0.65, y0: 0.12, y1: 0.275 },
+    grid: { x0: 0.205, x1: 0.795, y0: 0.285, y1: 0.749 },
+    footer: { x0: 0.32, x1: 0.68, y0: 0.752, y1: 0.79 },
+  };
 
-  // The bird pictures as data URLs, loaded before the first PDF is built.
-  const birdImages = {};
-  const birdsReady = Promise.all(["sparrow", "waxwing"].map(async (name) => {
+  // The picture as a data URL, loaded before the first PDF is built.
+  let borderImage = null;
+  const borderReady = (async () => {
     try {
-      const blob = await (await fetch(`birds/${name}.png?v=${BIRDS_V}`)).blob();
-      birdImages[name] = await new Promise((done) => {
+      const blob = await (await fetch(`${BORDER_ART.src}?v=${ASSET_V}`)).blob();
+      borderImage = await new Promise((done) => {
         const r = new FileReader();
         r.onload = () => done(r.result);
         r.readAsDataURL(blob);
       });
     } catch (e) {
-      console.warn("Could not load the bird picture", name, e);
+      console.warn("Could not load the border picture", e);
     }
-  }));
+  })();
+
+  // Places the border picture, as large as fits and centred, and returns
+  // where its open areas fall on the page.
+  function drawBorderArt(doc, x, y, w, h) {
+    const k = Math.min(w / BORDER_ART.w, h / BORDER_ART.h);
+    const aw = BORDER_ART.w * k, ah = BORDER_ART.h * k;
+    const ax = x + (w - aw) / 2, ay = y + (h - ah) / 2;
+    if (borderImage) doc.addImage(borderImage, "PNG", ax, ay, aw, ah, "border-art", "FAST");
+    const box = (f) => ({ x: ax + f.x0 * aw, y: ay + f.y0 * ah, w: (f.x1 - f.x0) * aw, h: (f.y1 - f.y0) * ah });
+    return { title: box(BORDER_ART.title), grid: box(BORDER_ART.grid), footer: box(BORDER_ART.footer) };
+  }
 
   // `label` is the footer text (or ""); `place` marks the card's position in a
   // composite picture as { cols, rows, c, r }, drawn as a small map.
   function drawCard(doc, fonts, card, s, label, place, x, y, w, h) {
+    if (s.border !== "none") return drawFramedCard(doc, fonts, card, s, label, place, x, y, w, h);
     const n = s.size;
-    const m = s.border === "none" ? window.PnwArt.metrics(w, h) : window.PnwArt.boardMetrics(w, h);
+    const m = window.PnwArt.metrics(w, h);
     const u = Math.min(w / 100, h / 120);
     const gap = Math.min(2.2 * u, 10);
     const padT = m.top, padB = m.bottom, padX = m.side;
     const innerW = w - 2 * padX;
-    const titleW = Math.min(innerW, w - 2 * m.corner);
     const cx = x + w / 2;
     const titleH = s.title ? Math.min(11 * u, 64) : 0;
     const footer = !!(label || place);
@@ -593,50 +602,77 @@
     const side = Math.max(0, Math.min(innerW, h - padT - padB - fixed));
     let cursor = y + padT + (h - padT - padB - fixed - side) / 2;
 
-    // The art goes down first, framing where the grid will sit.
-    if (s.border !== "none") {
-      const gyArt = cursor + (s.title ? titleH + gap : 0) + rulesH;
-      drawBorder(doc, x, y, w, h, { x: cx - side / 2 - x, y: gyArt - y, w: side, h: side });
-    }
-
     if (s.title) {
-      doc.setTextColor(...INK);
-      doc.setFont(fonts.title, "bold");
-      drawCentered(doc, s.title, cx, cursor + titleH / 2, titleW, titleH, titleH * 0.85, 8);
+      drawTitle(doc, fonts, s.title, cx, cursor + titleH / 2, innerW, titleH, titleH * 0.85);
       cursor += titleH + gap;
     }
-
     if (rules) {
-      doc.setTextColor(...GREEN);
-      doc.setFont(fonts.clue, "normal");
-      drawBlock(doc, rules.fit, cx, cursor, "center");
+      drawRules(doc, fonts, rules.fit, cx, cursor);
       cursor += rulesH;
     }
-
     const gx = cx - side / 2, gy = cursor;
     drawGrid(doc, fonts, card, n, gx, gy, side);
+    if (footer) drawFooter(doc, fonts, label, place, { x: gx, y: gy + side + gap, w: side, h: footerH });
+  }
 
-    if (footer) {
-      const fy = gy + side + gap;
-      if (label) {
-        doc.setFont(fonts.clue, "normal");
-        doc.setTextColor(...MUTED);
-        doc.setFontSize(Math.max(6, footerH * 0.6));
-        doc.text(label, gx + side, fy + footerH * 0.7, { align: "right" });
-      }
-      if (place) {
-        const cs = Math.min(footerH / place.rows, (side * 0.3) / place.cols);
-        const my = fy + (footerH - cs * place.rows) / 2;
-        // Centred under the grid when there's no footer text beside it.
-        const mx = label ? gx : cx - (cs * place.cols) / 2;
-        doc.setLineWidth(Math.min(0.5, cs / 8));
-        doc.setDrawColor(130, 130, 130);
-        doc.setFillColor(60, 60, 60);
-        for (let r = 0; r < place.rows; r++) {
-          for (let c = 0; c < place.cols; c++) {
-            const here = r === place.r && c === place.c;
-            doc.rect(mx + c * cs, my + r * cs, cs, cs, here ? "FD" : "S");
-          }
+  // A card on the illustrated border: the title between the birds, the
+  // explanation and grid between the vines, the footer above the ground.
+  function drawFramedCard(doc, fonts, card, s, label, place, x, y, w, h) {
+    const f = drawBorderArt(doc, x, y, w, h);
+    const u = Math.min(w / 100, h / 120);
+    const gap = Math.min(1.5 * u, 6);
+    if (s.title) drawTitle(doc, fonts, s.title, f.title.x + f.title.w / 2, f.title.y + f.title.h / 2, f.title.w, f.title.h, Math.min(f.title.h * 0.45, 40));
+    let rules = null;
+    if (s.rules.length) {
+      doc.setFont(fonts.clue, "normal");
+      const fit = fitBlock(doc, s.rules, f.grid.w, f.grid.h * 0.18, Math.max(6, Math.min(2.2 * u, 12)), 5);
+      rules = { fit, h: fit.lines.length * fit.lineH + gap };
+    }
+    const rulesH = rules ? rules.h : 0;
+    const side = Math.max(0, Math.min(f.grid.w, f.grid.h - rulesH));
+    const cx = f.grid.x + f.grid.w / 2;
+    let top = f.grid.y + (f.grid.h - rulesH - side) / 2;
+    if (rules) {
+      drawRules(doc, fonts, rules.fit, cx, top);
+      top += rulesH;
+    }
+    drawGrid(doc, fonts, card, s.size, cx - side / 2, top, side);
+    if (label || place) drawFooter(doc, fonts, label, place, f.footer);
+  }
+
+  function drawTitle(doc, fonts, title, cx, cy, w, h, maxSize) {
+    doc.setTextColor(...INK);
+    doc.setFont(fonts.title, "bold");
+    drawCentered(doc, title, cx, cy, w, h, maxSize, 8);
+  }
+
+  function drawRules(doc, fonts, fit, cx, top) {
+    doc.setTextColor(...GREEN);
+    doc.setFont(fonts.clue, "normal");
+    drawBlock(doc, fit, cx, top, "center");
+  }
+
+  // The footer label (right-aligned) and the card's place in the composite
+  // picture (a small map), in the box `b`.
+  function drawFooter(doc, fonts, label, place, b) {
+    if (label) {
+      doc.setFont(fonts.clue, "normal");
+      doc.setTextColor(...MUTED);
+      doc.setFontSize(Math.max(6, b.h * 0.6));
+      doc.text(label, b.x + b.w, b.y + b.h * 0.7, { align: "right" });
+    }
+    if (place) {
+      const cs = Math.min(b.h / place.rows, (b.w * 0.3) / place.cols);
+      const my = b.y + (b.h - cs * place.rows) / 2;
+      // Centred when there's no footer text beside it.
+      const mx = label ? b.x : b.x + (b.w - cs * place.cols) / 2;
+      doc.setLineWidth(Math.min(0.5, cs / 8));
+      doc.setDrawColor(130, 130, 130);
+      doc.setFillColor(60, 60, 60);
+      for (let r = 0; r < place.rows; r++) {
+        for (let c = 0; c < place.cols; c++) {
+          const here = r === place.r && c === place.c;
+          doc.rect(mx + c * cs, my + r * cs, cs, cs, here ? "FD" : "S");
         }
       }
     }
@@ -686,7 +722,7 @@
 
 
   async function buildPdf(s, cards) {
-    await birdsReady;
+    await borderReady;
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: "pt", format: s.paper, orientation: "portrait", compress: true, floatPrecision: 2 });
     const fonts = {
