@@ -1365,11 +1365,13 @@
 
   // The birds are line-art pictures, placed by the caller: the sparrow made
   // from a photo (tools/birds.py), the waxwing from a finished drawing
-  // (tools/bird_drawing.py, grip at 428, 685 in the drawing). Each PNG's size, its grip point (where the feet hold the
+  // (tools/bird_drawing.py; feet at 497, 597 and 370, 690 in the drawing). Each PNG's size, its grip point (where the feet hold the
   // perch) and how many PNG pixels make one unit of the drawing (`per`).
   const BIRD_ART = {
     sparrow: { src: "birds/sparrow.png", w: 1222, h: 1537, gx: 759, gy: 993, per: 38, dir: 1 },
-    waxwing: { src: "birds/waxwing.png", w: 1073, h: 1696, gx: 534, gy: 1338, per: 35, dir: -1 },
+    // The waxwing clings to the corner: front foot (gx, gy) on the top, back
+    // foot (bx, by) on the side.
+    waxwing: { src: "birds/waxwing.png", w: 1073, h: 1696, gx: 396, gy: 1162, bx: 716, by: 1348, per: 35 / 1.35, dir: -1 },
   };
   const BIRD_SCALE = 2.1;
 
@@ -1384,6 +1386,11 @@
       const a = dir > 0 ? Math.PI * 1.25 : Math.PI * 1.75;
       const fx = cx + Math.cos(a) * rad - dir * s, fy = cy + Math.sin(a) * rad;
       const k = (s * BIRD_SCALE) / art.per;
+      if (art.bx != null) {
+        // Front foot on the top of the cane, back foot against its side.
+        const side = dir > 0 ? b.x - off : b.x + b.w + off, top = b.y - off;
+        return { name, src: art.src, x: side - art.bx * k, y: top - art.gy * k, w: art.w * k, h: art.h * k };
+      }
       return { name, src: art.src, x: fx - art.gx * k, y: fy - art.gy * k, w: art.w * k, h: art.h * k };
     });
   }
