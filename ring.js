@@ -3,8 +3,8 @@
 
   const STORAGE_KEY = "ring-text:v1";
   const $ = (id) => document.getElementById(id);
-  const { FONT_BY_NAME, DEFAULT_FONT, loadFont, shapeLine, fillFontSelect } = window.TextFonts;
-  const fields = ["text", "repeat", "separator", "font", "bold", "color", "fontSize", "tracking", "radius", "padding", "rotate", "outline"];
+  const { FONT_BY_NAME, DEFAULT_FONT, isStrokeFont, loadFont, shapeLine, fillFontSelect } = window.TextFonts;
+  const fields = ["text", "repeat", "separator", "font", "bold", "color", "fontSize", "strokeWidth", "tracking", "radius", "padding", "rotate", "outline"];
   const radios = ["side", "spacing"];
 
   // ---------- form ----------
@@ -31,6 +31,7 @@
       bold: $("bold").checked,
       color: $("color").value || "#000000",
       size: num("fontSize", 40, 4, 1000),
+      stroke: isStrokeFont(font) ? num("strokeWidth", 2, 0.1, 100) : 0,
       trackingEm: num("tracking", 0, -200, 2000),
       rotate: num("rotate", 0, -360, 360) * Math.PI / 180,
       inside: radio("side", "outside") === "inside",
@@ -58,7 +59,8 @@
   // How far the letters reach out from the baseline, toward the edge.
   const outerReach = (font, o, size) =>
     (o.inside ? font.textBox.desc : font.textBox.asc) * size / font.unitsPerEm;
-  const baselineRadius = (font, o, size) => o.R - o.pad - outerReach(font, o, size);
+  // Lines of a single-line font spread half their thickness past the glyph.
+  const baselineRadius = (font, o, size) => o.R - o.pad - o.stroke / 2 - outerReach(font, o, size);
 
   // Length the text takes along its baseline. A ring that the text fills
   // also has the gap from its last letter back to its first.
@@ -138,6 +140,11 @@
     return `M${fmt(C - r)} ${fmt(C)}A${a} ${a} 0 1 1 ${fmt(C + r)} ${fmt(C)}A${a} ${a} 0 1 1 ${fmt(C - r)} ${fmt(C)}Z`;
   };
 
+  // Outline fonts are filled; single-line fonts are drawn as lines.
+  const textPath = (d, color, stroke) => stroke
+    ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<path d="${d}" fill="${color}"/>`;
+
   function buildSvg(o, d, rb, preview) {
     const s = fmt(2 * o.R);
     const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">`];
@@ -147,7 +154,7 @@
       if (rb > 0) parts.push(`<path class="frame-guide" d="${circlePath(o.R, rb)}"/>`);
     }
     if (o.outline) parts.push(`<path d="${circlePath(o.R, o.R - 0.5)}" fill="none" stroke="${o.color}" stroke-width="1"/>`);
-    if (d) parts.push(`<path d="${d}" fill="${o.color}"/>`);
+    if (d) parts.push(textPath(d, o.color, o.stroke));
     parts.push("</svg>");
     return parts.join("\n");
   }
@@ -196,7 +203,7 @@
     const perPx = runLength(font, o, 1);
     const reachPerPx = outerReach(font, o, 1);
     if (perPx <= 0) return;
-    const size = 2 * Math.PI * (o.R - o.pad) / (perPx + 2 * Math.PI * reachPerPx);
+    const size = 2 * Math.PI * (o.R - o.pad - o.stroke / 2) / (perPx + 2 * Math.PI * reachPerPx);
     $("fontSize").value = Math.max(4, Math.min(1000, Math.floor(size * 2) / 2));
   }
 
@@ -213,6 +220,7 @@
   }
 
   function updateBold() {
+    $("strokeBox").hidden = !isStrokeFont($("font").value);
     const f = FONT_BY_NAME[$("font").value];
     const has = !!(f && f.bold);
     $("bold").disabled = !has;

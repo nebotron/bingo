@@ -60,6 +60,28 @@
       ["Courier Prime", "CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf"],
       ["Space Mono", "SpaceMono-Regular.ttf", "SpaceMono-Bold.ttf"],
     ]],
+    // SVG fonts drawn with single open strokes rather than filled outlines,
+    // as for pen plotters and engraving. Their text is drawn as lines.
+    ["Single line", [
+      ["EMS Allure", "single-line/EMSAllure.svg"],
+      ["EMS Elfin", "single-line/EMSElfin.svg"],
+      ["EMS Felix", "single-line/EMSFelix.svg"],
+      ["EMS Nixish", "single-line/EMSNixish.svg"],
+      ["EMS Nixish Italic", "single-line/EMSNixishItalic.svg"],
+      ["EMS Osmotron", "single-line/EMSOsmotron.svg"],
+      ["EMS Readability", "single-line/EMSReadability.svg"],
+      ["EMS Readability Italic", "single-line/EMSReadabilityItalic.svg"],
+      ["EMS Tech", "single-line/EMSTech.svg"],
+      ["Hershey Gothic English", "single-line/HersheyGothEnglish.svg"],
+      ["Hershey Sans 1-stroke", "single-line/HersheySans1.svg"],
+      ["Hershey Sans Medium", "single-line/HersheySansMed.svg"],
+      ["Hershey Script 1-stroke", "single-line/HersheyScript1.svg"],
+      ["Hershey Script Medium", "single-line/HersheyScriptMed.svg"],
+      ["Hershey Serif Bold", "single-line/HersheySerifBold.svg"],
+      ["Hershey Serif Bold Italic", "single-line/HersheySerifBoldItalic.svg"],
+      ["Hershey Serif Medium", "single-line/HersheySerifMed.svg"],
+      ["Hershey Serif Medium Italic", "single-line/HersheySerifMedItalic.svg"],
+    ]],
   ];
   const FONT_BY_NAME = {};
   for (const [, list] of FONTS) for (const [name, normal, bold] of list) FONT_BY_NAME[name] = { normal, bold };
@@ -75,6 +97,7 @@
           return r.arrayBuffer();
         })
         .then((buf) => {
+          if (/\.svg$/i.test(file)) return parseSvgFont(new TextDecoder().decode(buf));
           const font = opentype.parse(buf);
           font.gposKern = readGposKerning(buf);
           font.textBox = metricsOf(font);
@@ -84,6 +107,100 @@
       fontCache[file].catch(() => delete fontCache[file]);
     }
     return fontCache[file];
+  }
+
+  const isStrokeFont = (name) => /\.svg$/i.test((FONT_BY_NAME[name] || {}).normal || "");
+
+  // Reads an SVG font into an object with the parts of opentype.js's font
+  // that the tools use. Its glyphs are open strokes, marked by `stroke`.
+  function parseSvgFont(xml) {
+    const doc = new DOMParser().parseFromString(xml, "image/svg+xml");
+    const fontEl = doc.querySelector("font");
+    const face = doc.querySelector("font-face");
+    if (!fontEl || !face) throw new Error("Not an SVG font");
+    const unitsPerEm = parseFloat(face.getAttribute("units-per-em")) || 1000;
+    const defaultAdv = parseFloat(fontEl.getAttribute("horiz-adv-x")) || unitsPerEm / 2;
+
+    // Glyph outlines use only absolute M, L, C and Z, with y pointing up.
+    function parsePath(d) {
+      const cmds = [];
+      const re = /([MLCZmlcz])([^MLCZmlcz]*)/g;
+      let m;
+      while ((m = re.exec(d || ""))) {
+        const n = (m[2].match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || []).map(Number);
+        const t = m[1].toUpperCase();
+        if (t === "Z") { cmds.push({ type: "Z" }); continue; }
+        const step = t === "C" ? 6 : 2;
+        for (let i = 0; i + step <= n.length; i += step) {
+          // Further pairs after M are line-tos.
+          const type = t === "M" && i ? "L" : t;
+          if (type === "C") cmds.push({ type, x1: n[i], y1: n[i + 1], x2: n[i + 2], y2: n[i + 3], x: n[i + 4], y: n[i + 5] });
+          else cmds.push({ type, x: n[i], y: n[i + 1] });
+        }
+      }
+      return cmds;
+    }
+
+    function makeGlyph(index, adv, d) {
+      const cmds = parsePath(d);
+      let yMin = 0, yMax = 0;
+      for (const c of cmds) {
+        if (c.y == null) continue;
+        yMin = Math.min(yMin, c.y);
+        yMax = Math.max(yMax, c.y);
+      }
+      return {
+        index, advanceWidth: adv, yMin, yMax,
+        getPath(x, y, size) {
+          const k = size / unitsPerEm;
+          const commands = cmds.map((c) => {
+            const o = { type: c.type };
+            if (c.x != null) { o.x = x + c.x * k; o.y = y - c.y * k; }
+            if (c.x1 != null) { o.x1 = x + c.x1 * k; o.y1 = y - c.y1 * k; o.x2 = x + c.x2 * k; o.y2 = y - c.y2 * k; }
+            return o;
+          });
+          const f = (n, dec) => +n.toFixed(dec);
+          return {
+            commands,
+            toPathData(dec) {
+              let s = "";
+              for (const c of commands) {
+                if (c.type === "Z") s += "Z";
+                else if (c.type === "C") s += `C${f(c.x1, dec)} ${f(c.y1, dec)} ${f(c.x2, dec)} ${f(c.y2, dec)} ${f(c.x, dec)} ${f(c.y, dec)}`;
+                else s += `${c.type}${f(c.x, dec)} ${f(c.y, dec)}`;
+              }
+              return s;
+            },
+          };
+        },
+      };
+    }
+
+    const missing = doc.querySelector("missing-glyph");
+    const glyphs = [makeGlyph(0, parseFloat(missing && missing.getAttribute("horiz-adv-x")) || defaultAdv, "")];
+    const byChar = new Map();
+    for (const el of doc.querySelectorAll("glyph")) {
+      const u = el.getAttribute("unicode");
+      if (!u || [...u].length !== 1 || byChar.has(u)) continue;
+      const adv = parseFloat(el.getAttribute("horiz-adv-x"));
+      const g = makeGlyph(glyphs.length, Number.isFinite(adv) ? adv : defaultAdv, el.getAttribute("d"));
+      glyphs.push(g);
+      byChar.set(u, g);
+    }
+
+    const font = {
+      stroke: true,
+      unitsPerEm,
+      charToGlyphIndex: (ch) => (byChar.has(ch) ? byChar.get(ch).index : 0),
+      charToGlyph: (ch) => byChar.get(ch) || glyphs[0],
+      stringToGlyphs: (text) => [...text].map((ch) => byChar.get(ch) || glyphs[0]),
+      getKerningValue: () => 0,
+      gposKern: null,
+      kernCache: new Map(),
+      tables: {},
+    };
+    font.textBox = metricsOf(font);
+    return font;
   }
 
   // How far typical text rises above and falls below the baseline, in font units.
@@ -270,5 +387,5 @@
     sel.value = DEFAULT_FONT;
   }
 
-  window.TextFonts = { FONTS, FONT_BY_NAME, DEFAULT_FONT, loadFont, kerning, shapeLine, fillFontSelect };
+  window.TextFonts = { FONTS, FONT_BY_NAME, DEFAULT_FONT, isStrokeFont, loadFont, kerning, shapeLine, fillFontSelect };
 })();

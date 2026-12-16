@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ring Text</title>
-  <link rel="stylesheet" href="style.css?v=20261216a">
+  <link rel="stylesheet" href="style.css?v=20261216b">
 </head>
 <body>
   <main>
@@ -47,6 +47,10 @@
             <button type="button" id="fit" class="secondary small">Fit to ring</button>
           </div>
         </div>
+        <div id="strokeBox" hidden>
+          <label for="strokeWidth">Line thickness <span class="hint">(px, for single-line fonts)</span></label>
+          <input id="strokeWidth" type="number" min="0.1" max="100" step="0.1" value="2">
+        </div>
         <div>
           <label for="tracking">Letter spacing <span class="hint">(1/1000 em)</span></label>
           <input id="tracking" type="number" min="-200" max="2000" step="10" value="100">
@@ -63,7 +67,6 @@
           <label for="rotate">Rotate <span class="hint">(degrees, clockwise)</span></label>
           <input id="rotate" type="number" min="-360" max="360" step="5" value="0">
         </div>
-        <div></div>
         <div class="full">
           <span class="label">Direction</span>
           <label class="check"><input type="radio" name="side" value="outside" checked> Reads clockwise, letters standing on the ring (upright at the top)</label>
@@ -92,7 +95,7 @@
   </main>
 
   <script src="vendor/opentype.min.js"></script>
-  <script src="text-fonts.js?v=20261216a"></script>
-  <script src="ring.js?v=20261216a"></script>
+  <script src="text-fonts.js?v=20261216b"></script>
+  <script src="ring.js?v=20261216b"></script>
 </body>
 </html>

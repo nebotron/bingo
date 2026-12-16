@@ -41,6 +41,7 @@ With a back image, the PDF alternates front and back pages. Print it double-side
 - Each paragraph uses as few lines as it needs, and its words are spread across those lines so they are about equally full. This avoids a cramped line followed by one with huge gaps.
 - By default both halves share one style. Tick **Style each half separately** to give each half its own font, bold, color, font size, line and letter spacing, and word spacing; each half then starts from the shared style, and its **Fit to frame** sizes only that half. The circle outline and center line use the left half's color.
 - Pick from 41 Google Fonts grouped like Canva's (sans serif, serif, display, script, handwritten and monospace), with bold where the font has it.
+- Or pick one of 18 single-line fonts (the EMS and Hershey fonts from Inkscape, in `fonts/single-line/`). Their letters are single strokes rather than filled outlines, as used for pen plotters, engraving and cutting machines, so the SVG draws them as lines. A **Line thickness** box appears when one is chosen.
 - The SVG holds the text as vector outlines, so it looks the same anywhere without installing the font. Optionally include the circle outline and the center line.
 
 ## Ring text
@@ -51,7 +52,7 @@ With a back image, the PDF alternates front and back pages. Print it double-side
 - **Spread the letters evenly** spaces the text so it goes exactly once around the whole ring, with the separator closing the gap between its end and its start. **Natural spacing** keeps the letter spacing you set and centers the text on the rotation angle.
 - Text can read clockwise with the letters standing on the ring (upright at the top), or counterclockwise with them hanging from it (upright at the bottom).
 - The radius is the size of the whole graphic, and the letters stay inside it, inset by the margin. **Fit to ring** picks the font size at which the text, at its own letter spacing, goes once around.
-- The SVG holds the text as vector outlines. Optionally include the circle outline.
+- The SVG holds the text as vector outlines, or as lines for the single-line fonts, which have their own **Line thickness**. Optionally include the circle outline.
 
 ## Hosting
 

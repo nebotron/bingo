@@ -8,12 +8,12 @@
   // Style controls that each half has its own copy of. The ids are `left-font`,
   // `right-font` and so on; while the halves share a style, the left set is
   // the shared one.
-  const STYLE_FIELDS = ["font", "bold", "color", "fontSize", "lineHeight", "tracking"];
+  const STYLE_FIELDS = ["font", "bold", "color", "fontSize", "strokeWidth", "lineHeight", "tracking"];
   const sideId = (side, f) => `${side}-${f}`;
   const fields = ["leftText", "rightText", "radius", "padding", "outline", "divider", "split"];
   for (const side of SIDES) for (const f of STYLE_FIELDS) fields.push(sideId(side, f));
 
-  const { FONT_BY_NAME, DEFAULT_FONT, loadFont, shapeLine, fillFontSelect } = window.TextFonts;
+  const { FONT_BY_NAME, DEFAULT_FONT, isStrokeFont, loadFont, shapeLine, fillFontSelect } = window.TextFonts;
 
   // ---------- text layout ----------
 
@@ -192,6 +192,8 @@
       bold: $(sideId(s, "bold")).checked,
       color: $(sideId(s, "color")).value || "#000000",
       size: num(sideId(s, "fontSize"), 28, 4, 1000),
+      // Line thickness of a single-line font; 0 for outline fonts.
+      stroke: isStrokeFont(font) ? num(sideId(s, "strokeWidth"), 2, 0.1, 100) : 0,
       lineHeight: num(sideId(s, "lineHeight"), 1.2, 0.6, 4),
       trackingEm: num(sideId(s, "tracking"), 0, -200, 1000),
       stretch: modeOf(s) === "stretch",
@@ -219,8 +221,10 @@
     return st.bold && f.bold ? f.bold : f.normal;
   }
 
-  // Lays out one half with its own style.
-  const layoutSide = (font, o, side, st) => layout(font, { R: o.R, pad: o.pad, ...st }, o.text[side], side);
+  // Lays out one half with its own style. The lines of a single-line font
+  // spread half their thickness past the glyphs, so the margin grows by that.
+  const layoutSide = (font, o, side, st) =>
+    layout(font, { R: o.R, pad: o.pad + st.stroke / 2, ...st }, o.text[side], side);
 
   const fmt = (n) => +n.toFixed(2);
 
@@ -242,7 +246,12 @@
     }
     if (o.outline) parts.push(`<path d="${circlePath(o.R, 0.5)}" fill="none" stroke="${o.lineColor}" stroke-width="1"/>`);
     if (o.divider) parts.push(`<path d="${dividerPath(o.R)}" fill="none" stroke="${o.lineColor}" stroke-width="1"/>`);
-    for (const p of paths) parts.push(`<path d="${p.d}" fill="${p.color}"/>`);
+    // Outline fonts are filled; single-line fonts are drawn as lines.
+    for (const p of paths) {
+      parts.push(p.stroke
+        ? `<path d="${p.d}" fill="none" stroke="${p.color}" stroke-width="${p.stroke}" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="${p.d}" fill="${p.color}"/>`);
+    }
     parts.push("</svg>");
     return parts.join("\n");
   }
@@ -271,7 +280,7 @@
     SIDES.forEach((side, i) => {
       const st = o.style[side];
       const lay = layoutSide(fonts[i], o, side, st);
-      for (const d of renderPaths(fonts[i], lay, st.size, st.stretch)) paths.push({ d, color: st.color });
+      for (const d of renderPaths(fonts[i], lay, st.size, st.stretch)) paths.push({ d, color: st.color, stroke: st.stroke });
       const missing = lay.totalWords - lay.placed;
       if (missing) warnings.push(`${missing} word${missing === 1 ? "" : "s"} on the ${side} didn't fit.`);
     });
@@ -367,6 +376,8 @@
     for (const side of SIDES) {
       const f = FONT_BY_NAME[$(sideId(side, "font")).value];
       const has = !!(f && f.bold);
+      const strokeBox = $(sideId(side, "strokeWidth")).closest("[data-stroke]");
+      strokeBox.hidden = !isStrokeFont($(sideId(side, "font")).value);
       const bold = $(sideId(side, "bold"));
       bold.disabled = !has;
       bold.closest("label").classList.toggle("disabled", !has);
