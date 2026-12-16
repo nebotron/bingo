@@ -43,6 +43,16 @@ With a back image, the PDF alternates front and back pages. Print it double-side
 - Pick from 41 Google Fonts grouped like Canva's (sans serif, serif, display, script, handwritten and monospace), with bold where the font has it.
 - The SVG holds the text as vector outlines, so it looks the same anywhere without installing the font. Optionally include the circle outline and the center line.
 
+## Ring text
+
+`ring.html` sets one line of text around a ring and downloads it as an SVG, using the same fonts as Circle Text (the font list and loading live in `text-fonts.js`, which both tools share).
+
+- Type the text, and optionally repeat it a number of times around the ring with a separator (` • ` by default) between the copies.
+- **Spread the letters evenly** spaces the text so it goes exactly once around the whole ring, with the separator closing the gap between its end and its start. **Natural spacing** keeps the letter spacing you set and centers the text on the rotation angle.
+- Text can read clockwise with the letters standing on the ring (upright at the top), or counterclockwise with them hanging from it (upright at the bottom).
+- The radius is the size of the whole graphic, and the letters stay inside it, inset by the margin. **Fit to ring** picks the font size at which the text, at its own letter spacing, goes once around.
+- The SVG holds the text as vector outlines. Optionally include the circle outline.
+
 ## Hosting
 
 The site is plain HTML/CSS/JS with no build step. To serve it with GitHub Pages, go to **Settings → Pages** and set the source to **Deploy from a branch**, using `main` and `/ (root)`.

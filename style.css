@@ -189,3 +189,4 @@ h3 { margin: 0; font-size: 1rem; }
   .styles.split, .style-side { grid-template-columns: 1fr; }
   .styles.split .style-side + .style-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 16px; }
 }
+.gap-top { margin-top: 14px; }

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ring Text</title>
+  <link rel="stylesheet" href="style.css?v=20261216a">
+</head>
+<body>
+  <main>
+    <nav class="tools"><a href="index.html">Bingo Card Maker</a><a href="namecards.html">Name Cards</a><a href="semicircle.html">Circle Text</a><a href="ring.html" aria-current="page">Ring Text</a></nav>
+    <header>
+      <h1>Ring Text</h1>
+      <p class="sub">Set text around a ring and download it as an SVG for Canva or any other design tool.</p>
+    </header>
+
+    <form id="form" autocomplete="off">
+      <section class="panel">
+        <label for="text">Text</label>
+        <input id="text" type="text" value="Two hearts, one story">
+        <div class="grid2 gap-top">
+          <div>
+            <label for="repeat">Repeat <span class="hint">(times around the ring)</span></label>
+            <input id="repeat" type="number" min="1" max="50" step="1" value="1">
+          </div>
+          <div>
+            <label for="separator">Separator <span class="hint">(between repeats)</span></label>
+            <input id="separator" type="text" value=" • ">
+          </div>
+        </div>
+      </section>
+
+      <section class="panel grid2">
+        <div>
+          <label for="font">Font</label>
+          <select id="font"></select>
+          <label class="check"><input id="bold" type="checkbox"> Bold</label>
+        </div>
+        <div>
+          <label for="color">Text color</label>
+          <input id="color" type="color" value="#1d1d1f">
+        </div>
+        <div>
+          <label for="fontSize">Font size <span class="hint">(px)</span></label>
+          <div class="inline">
+            <input id="fontSize" type="number" min="4" max="1000" step="0.5" value="40">
+            <button type="button" id="fit" class="secondary small">Fit to ring</button>
+          </div>
+        </div>
+        <div>
+          <label for="tracking">Letter spacing <span class="hint">(1/1000 em)</span></label>
+          <input id="tracking" type="number" min="-200" max="2000" step="10" value="100">
+        </div>
+        <div>
+          <label for="radius">Radius <span class="hint">(px, to the outer edge)</span></label>
+          <input id="radius" type="number" min="20" max="5000" step="1" value="200">
+        </div>
+        <div>
+          <label for="padding">Margin <span class="hint">(px, from the edge)</span></label>
+          <input id="padding" type="number" min="0" max="1000" step="1" value="8">
+        </div>
+        <div>
+          <label for="rotate">Rotate <span class="hint">(degrees, clockwise)</span></label>
+          <input id="rotate" type="number" min="-360" max="360" step="5" value="0">
+        </div>
+        <div></div>
+        <div class="full">
+          <span class="label">Direction</span>
+          <label class="check"><input type="radio" name="side" value="outside" checked> Reads clockwise, letters standing on the ring (upright at the top)</label>
+          <label class="check"><input type="radio" name="side" value="inside"> Reads counterclockwise, letters hanging from the ring (upright at the bottom)</label>
+        </div>
+        <div class="full">
+          <span class="label">Spacing</span>
+          <label class="check"><input type="radio" name="spacing" value="fill" checked> Spread the letters evenly around the whole ring</label>
+          <label class="check"><input type="radio" name="spacing" value="natural"> Natural spacing, centered on the rotation angle</label>
+        </div>
+        <div class="full">
+          <label class="check"><input id="outline" type="checkbox"> Include the circle outline in the SVG</label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Preview <span id="status" class="hint"></span></h2>
+        <div class="stage"><div id="preview"></div></div>
+        <p id="warn" class="error" role="status"></p>
+        <div class="actions">
+          <button type="submit" id="downloadBtn">Download SVG</button>
+        </div>
+        <p class="hint">The text is saved as vector outlines, so it looks the same in Canva without installing the font. Canva treats the SVG as a graphic: to change the words, edit them here and download again.</p>
+      </section>
+    </form>
+  </main>
+
+  <script src="vendor/opentype.min.js"></script>
+  <script src="text-fonts.js?v=20261216a"></script>
+  <script src="ring.js?v=20261216a"></script>
+</body>
+</html>
