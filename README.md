@@ -53,6 +53,7 @@ With a back image, the PDF alternates front and back pages. Print it double-side
 - Text can read clockwise with the letters standing on the ring (upright at the top), or counterclockwise with them hanging from it (upright at the bottom).
 - The radius is the size of the whole graphic, and the letters stay inside it, inset by the margin. **Fit to ring** picks the font size at which the text, at its own letter spacing, goes once around.
 - The SVG holds the text as vector outlines, or as lines for the single-line fonts, which have their own **Line thickness**. Optionally include the circle outline.
+- **Negative** makes the reverse: a solid circle with a ring cut out of it, where the letters stay solid and join the center to the outer band, so it holds together as one piece when cut. Letters are bent to the ring and stretched to span it, the font size sets the ring's width, and **Outer band** sets how far in the ring starts. Marks that touch neither side, such as a bullet or dash, get a thin bar to hold them. The shapes are combined with `vendor/clipper.min.js` ([Clipper](http://www.angusj.com), Boost license).
 
 ## Hosting
 
