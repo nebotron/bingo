@@ -46,12 +46,13 @@ With a back image, the PDF alternates front and back pages. Print it double-side
 
 ## Ring text
 
-`ring.html` sets one line of text around a ring and downloads it as an SVG, using the same fonts as Circle Text (the font list and loading live in `text-fonts.js`, which both tools share).
+`ring.html` sets any number of lines of text around a ring and downloads it as an SVG, using the same fonts as Circle Text (the font list and loading live in `text-fonts.js`, which both tools share).
 
 - Type the text, and optionally repeat it a number of times around the ring with a separator (` • ` by default) between the copies.
+- With several lines, **Concentric** gives each line its own ring, the first outermost, set apart by the line spacing. **Sequential** puts all the lines on one ring at their own letter spacing, with equal gaps between them and the separator in the middle of each gap (clear it for plain gaps).
 - **Spread the letters evenly** spaces the text so it goes exactly once around the whole ring, with the separator closing the gap between its end and its start. **Natural spacing** keeps the letter spacing you set and centers the text on the rotation angle.
 - Text can read clockwise with the letters standing on the ring (upright at the top), or counterclockwise with them hanging from it (upright at the bottom).
-- The radius is the size of the whole graphic, and the letters stay inside it, inset by the margin. **Fit to ring** picks the font size at which the text, at its own letter spacing, goes once around.
+- The radius is the size of the whole graphic, and the letters stay inside it, inset by the margin. **Fit to ring** picks the font size at which the text, at its own letter spacing, goes once around. With concentric rings it picks the largest size at which every line fits its ring.
 - The SVG holds the text as vector outlines, or as lines for the single-line fonts, which have their own **Line thickness**. Optionally include the circle outline.
 - **Negative** makes the reverse: a solid circle with a ring cut out of it, where the letters stay solid and join the center to the outer band, so it holds together as one piece when cut. Letters are bent to the ring and stretched to span it, the font size sets the ring's width, and **Outer band** sets how far in the ring starts. Marks that touch neither side, such as a bullet or dash, get a thin bar to hold them. The shapes are combined with `vendor/clipper.min.js` ([Clipper](http://www.angusj.com), Boost license).
 

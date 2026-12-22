@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ring Text</title>
-  <link rel="stylesheet" href="style.css?v=20261221a">
+  <link rel="stylesheet" href="style.css?v=20261222a">
 </head>
 <body>
   <main>
@@ -23,14 +23,17 @@
 
       <section class="panel">
         <label for="text">Text</label>
-        <input id="text" type="text" value="Two hearts, one story">
+        <textarea id="text" rows="4">Two hearts, one story</textarea>
+        <p class="hint">Press Enter to start a new line.</p>
+        <label class="check"><input type="radio" name="lines" value="concentric" checked> Concentric: each line is its own ring, with the first line outermost</label>
+        <label class="check"><input type="radio" name="lines" value="sequential"> Sequential: all the lines share one ring, spaced evenly apart</label>
         <div class="grid2 gap-top">
           <div>
             <label for="repeat">Repeat <span class="hint">(times around the ring)</span></label>
             <input id="repeat" type="number" min="1" max="50" step="1" value="1">
           </div>
           <div>
-            <label for="separator">Separator <span class="hint">(between repeats)</span></label>
+            <label for="separator">Separator <span class="hint">(between repeats, and between sequential lines)</span></label>
             <input id="separator" type="text" value=" • ">
           </div>
         </div>
@@ -61,6 +64,10 @@
           <label for="tracking">Letter spacing <span class="hint">(1/1000 em)</span></label>
           <input id="tracking" type="number" min="-200" max="2000" step="10" value="100">
         </div>
+        <div id="lineHeightBox" hidden>
+          <label for="lineHeight">Line spacing <span class="hint">(between rings, × font size)</span></label>
+          <input id="lineHeight" type="number" min="0.6" max="10" step="0.05" value="1.2">
+        </div>
         <div>
           <label for="radius">Radius <span class="hint">(px, to the outer edge)</span></label>
           <input id="radius" type="number" min="20" max="5000" step="1" value="200">
@@ -82,7 +89,7 @@
           <label class="check"><input type="radio" name="side" value="outside" checked> Reads clockwise, letters standing on the ring (upright at the top)</label>
           <label class="check"><input type="radio" name="side" value="inside"> Reads counterclockwise, letters hanging from the ring (upright at the bottom)</label>
         </div>
-        <div class="full">
+        <div class="full" id="spacingBox">
           <span class="label">Spacing</span>
           <label class="check"><input type="radio" name="spacing" value="fill" checked> Spread the letters evenly around the whole ring</label>
           <label class="check"><input type="radio" name="spacing" value="natural"> Natural spacing, centered on the rotation angle</label>
@@ -106,7 +113,7 @@
 
   <script src="vendor/opentype.min.js"></script>
   <script src="vendor/clipper.min.js"></script>
-  <script src="text-fonts.js?v=20261221a"></script>
-  <script src="ring.js?v=20261221a"></script>
+  <script src="text-fonts.js?v=20261222a"></script>
+  <script src="ring.js?v=20261222a"></script>
 </body>
 </html>

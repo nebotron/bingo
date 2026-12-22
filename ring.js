@@ -4,8 +4,8 @@
   const STORAGE_KEY = "ring-text:v1";
   const $ = (id) => document.getElementById(id);
   const { FONT_BY_NAME, DEFAULT_FONT, isStrokeFont, loadFont, shapeLine, fillFontSelect } = window.TextFonts;
-  const fields = ["text", "repeat", "separator", "font", "bold", "color", "fontSize", "strokeWidth", "tracking", "radius", "padding", "band", "rotate", "outline"];
-  const radios = ["shape", "side", "spacing"];
+  const fields = ["text", "repeat", "separator", "font", "bold", "color", "fontSize", "strokeWidth", "tracking", "lineHeight", "radius", "padding", "band", "rotate", "outline"];
+  const radios = ["shape", "lines", "side", "spacing"];
 
   // ---------- form ----------
 
@@ -18,7 +18,13 @@
     return r ? r.value : def;
   };
 
+  // The lines of text that have something in them.
+  const readLines = () => $("text").value.split(/\r?\n/).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+  // Whether several lines share one ring. A single line is a ring by itself.
+  const isSequential = (lines) => lines.length > 1 && radio("lines", "concentric") === "sequential";
+
   function readOpts() {
+    const lines = readLines();
     const R = num("radius", 200, 20, 5000);
     const font = $("font").value;
     const negative = radio("shape", "text") === "negative";
@@ -28,7 +34,9 @@
       // Clear space from the edge of the circle: the margin, or for a negative
       // the solid band outside the ring.
       pad: negative ? Math.min(num("band", 50, 1, 4000), R * 0.9) : Math.min(num("padding", 8, 0, 1000), R * 0.45),
-      text: $("text").value.replace(/\s+/g, " ").trim(),
+      lines,
+      sequential: isSequential(lines),
+      lineHeight: num("lineHeight", 1.2, 0.6, 10),
       repeat: Math.round(num("repeat", 1, 1, 50)),
       separator: $("separator").value.replace(/\s+/g, " "),
       fontName: FONT_BY_NAME[font] ? font : DEFAULT_FONT,
@@ -51,13 +59,19 @@
 
   // ---------- layout ----------
 
-  // The full run of text set around the ring. When it fills the ring, a
+  // The full run of one line set around its own ring. When it fills the ring, a
   // separator follows every copy, so the last one also parts the end of the
   // text from its start.
-  function sequence(o) {
-    if (!o.text) return "";
-    const copies = Array(o.repeat).fill(o.text);
+  function sequence(o, line) {
+    const copies = Array(o.repeat).fill(line);
     return o.fill ? copies.map((t) => t + o.separator).join("") : copies.join(o.separator);
+  }
+
+  // The lines that share a ring, each followed by a separator (at least a
+  // space, so that lines never run together).
+  function sequentialParts(o) {
+    const sep = o.separator || " ";
+    return Array(o.repeat).fill(o.lines).flat().flatMap((line) => [line, sep]);
   }
 
   // Height of the capitals, which is also the width of a negative's ring.
@@ -74,25 +88,36 @@
   // The radius the letters can reach. Lines of a single-line font spread half
   // their thickness past the glyph; in a negative that part joins the band.
   const reachRadius = (o) => o.R - o.pad - (o.negative ? 0 : o.stroke / 2);
-  const baselineRadius = (font, o, size) => reachRadius(o) - outerReach(font, o, size);
+  // Distance between the baselines of concentric rings. A negative keeps a solid
+  // band between its rings, however tight the line spacing.
+  const ringPitch = (font, o, size) => Math.max(o.lineHeight * size, o.negative ? capHeight(font, size) * 1.15 : 0);
+  // Baseline of a ring, counting inward from 0 at the outside.
+  const baselineRadius = (font, o, size, ring) =>
+    reachRadius(o) - outerReach(font, o, size) - ring * ringPitch(font, o, size);
 
-  // Length the text takes along its baseline. A ring that the text fills
-  // also has the gap from its last letter back to its first.
-  function runLength(font, o, size) {
+  // Lengths the text of each ring takes along its baseline, outermost first. A
+  // ring that the text fills also has the gap from its last letter back to its
+  // first.
+  function runLengths(font, o, size) {
     const tracking = o.trackingEm / 1000 * size;
-    const run = shapeLine(font, sequence(o), size, tracking);
-    return run.width + (o.fill ? tracking : 0);
+    const width = (text) => shapeLine(font, text, size, tracking).width;
+    if (o.sequential) return [sequentialParts(o).reduce((sum, t) => sum + width(t) + tracking, 0)];
+    return o.lines.map((line) => width(sequence(o, line)) + (o.fill ? tracking : 0));
   }
 
-  // Each glyph with its angle: clockwise from the top for text outside, and
-  // from the bottom for text inside.
+  // One entry per ring, outermost first, with each glyph's angle: clockwise from
+  // the top for text outside, and from the bottom for text inside.
   function layout(font, o) {
-    const seq = sequence(o);
-    const rb = baselineRadius(font, o, o.size);
-    if (!seq || rb <= 0) return { glyphs: [], rb, overflow: false };
+    if (o.sequential) return [layoutSequential(font, o)];
+    return o.lines.map((line, i) => layoutRing(font, o, line, i));
+  }
+
+  function layoutRing(font, o, line, ring) {
+    const rb = baselineRadius(font, o, o.size, ring);
+    if (rb <= 0) return { glyphs: [], rb };
     const tracking = o.trackingEm / 1000 * o.size;
     const scale = o.size / font.unitsPerEm;
-    const run = shapeLine(font, seq, o.size, tracking);
+    const run = shapeLine(font, sequence(o, line), o.size, tracking);
     const n = run.glyphs.length;
     const circ = 2 * Math.PI * rb;
     const length = run.width + (o.fill ? tracking : 0);
@@ -106,7 +131,7 @@
     // the text when it fills the ring, otherwise the middle of the whole run.
     let anchor;
     if (o.fill) {
-      const last = font.stringToGlyphs(o.text).length - 1;
+      const last = font.stringToGlyphs(line).length - 1;
       anchor = (at(0) + at(last) + adv(run.glyphs[last])) / 2;
     } else {
       anchor = run.width / 2;
@@ -118,6 +143,31 @@
       angle: (centers[i] - anchor) / rb,
     }));
     return { glyphs, rb, overflow: length > circ + 0.5, crowded: o.fill && extra < -tracking - 0.01 * o.size };
+  }
+
+  // All the lines on one ring at their own letter spacing, with equal gaps
+  // between them and a separator in the middle of each gap. The middle of the
+  // first line is at the rotation angle.
+  function layoutSequential(font, o) {
+    const rb = baselineRadius(font, o, o.size, 0);
+    if (rb <= 0) return { glyphs: [], rb };
+    const tracking = o.trackingEm / 1000 * o.size;
+    const scale = o.size / font.unitsPerEm;
+    const runs = sequentialParts(o).map((t) => shapeLine(font, t, o.size, tracking));
+    const circ = 2 * Math.PI * rb;
+    const length = runs.reduce((sum, run) => sum + run.width + tracking, 0);
+    const extra = (circ - length) / runs.length; // on each side of a separator
+
+    const glyphs = [];
+    let x = -runs[0].width / 2;
+    for (const run of runs) {
+      run.glyphs.forEach((g, i) => {
+        const half = (g.advanceWidth || 0) * scale / 2;
+        glyphs.push({ glyph: g, half, angle: (x + run.xs[i] + half) / rb });
+      });
+      x += run.width + tracking + extra;
+    }
+    return { glyphs, rb, overflow: length > circ + 0.5 };
   }
 
   const fmt = (n) => +n.toFixed(2);
@@ -151,8 +201,8 @@
 
   // ---------- negative ----------
 
-  // The negative is a disc with a ring cut out of it, less the letters, which
-  // stay solid and join the disc inside the ring to the band outside it.
+  // The negative is a disc with a ring cut out of it for each layout, less the
+  // letters, which stay solid and join the parts on either side of their ring.
 
   // A glyph's contours as polylines, with y pointing up from the baseline.
   // Lines are split too, since they become curves when bent to the ring.
@@ -213,13 +263,12 @@
   }
 
   // Returns the SVG path of the openings to cut from the disc, and whether the
-  // letters hold the center to the band.
-  function renderNegative(font, lay, o) {
+  // letters hold everything inside the rings to the outer band.
+  function renderNegative(font, lays, o) {
     const CL = window.ClipperLib;
     const C = o.R;
     const UNIT = 1e6 / o.R; // Clipper works in whole numbers
     const width = capHeight(font, o.size);
-    const rOut = o.R - o.pad, rIn = rOut - width;
     const over = o.stroke ? 0 : width * 0.04;
     const step = Math.min(o.R, o.size * 2) / 100;
     const P = (x, y) => ({ X: Math.round(x * UNIT), Y: Math.round(y * UNIT) });
@@ -240,18 +289,21 @@
     // Each letter bent to the ring: across the letter is along the ring, and
     // up the letter is across it.
     let letters = [];
-    for (const { glyph, half, angle } of lay.glyphs) {
-      const contours = flattenGlyph(glyph, o.size, step);
-      const box = bounds(contours);
-      if (!box) continue;
-      const height = heightMap(glyph, box, width, over);
-      for (const pts of contours) {
-        letters.push(pts.map(([x, y]) => {
-          const a = angle + (x - half) / lay.rb;
-          const phi = o.inside ? o.rotate + Math.PI - a : o.rotate + a;
-          const r = o.inside ? rOut - height(y) : rIn + height(y);
-          return P(C + r * Math.sin(phi), C - r * Math.cos(phi));
-        }));
+    for (const lay of lays) {
+      const rOut = lay.rb + width / 2, rIn = lay.rb - width / 2;
+      for (const { glyph, half, angle } of lay.glyphs) {
+        const contours = flattenGlyph(glyph, o.size, step);
+        const box = bounds(contours);
+        if (!box) continue;
+        const height = heightMap(glyph, box, width, over);
+        for (const pts of contours) {
+          letters.push(pts.map(([x, y]) => {
+            const a = angle + (x - half) / lay.rb;
+            const phi = o.inside ? o.rotate + Math.PI - a : o.rotate + a;
+            const r = o.inside ? rOut - height(y) : rIn + height(y);
+            return P(C + r * Math.sin(phi), C - r * Math.cos(phi));
+          }));
+        }
       }
     }
     if (o.stroke) {
@@ -261,9 +313,11 @@
       off.Execute(letters, o.stroke / 2 * UNIT);
     }
 
-    const ring = clip(ctDifference, [circle(rOut)], [circle(rIn)], new CL.Paths());
-    const cut = () => clip(ctDifference, ring, letters, new CL.Paths());
+    const rings = lays.flatMap(({ rb }) =>
+      clip(ctDifference, [circle(rb + width / 2)], [circle(rb - width / 2)], new CL.Paths()));
+    const cut = () => clip(ctDifference, rings, letters, new CL.Paths());
     // Solid pieces of the disc that aren't joined to the outer band.
+    // Those around the center are the disc in the middle or a band between rings.
     const center = P(C, C);
     const isCenter = (p) => CL.Clipper.PointInPolygon(center, p) !== 0;
     const loosePieces = (openings) => {
@@ -286,9 +340,12 @@
       const w = Math.max(o.stroke, width * 0.1) / 2;
       const bars = islands.map((p) => {
         const b = CL.Clipper.GetBounds([p]);
-        const a = Math.atan2((b.top + b.bottom) / 2 / UNIT - C, (b.left + b.right) / 2 / UNIT - C);
+        const x = (b.left + b.right) / 2 / UNIT - C, y = (b.top + b.bottom) / 2 / UNIT - C;
+        const a = Math.atan2(y, x);
+        const off = (lay) => Math.abs(lay.rb - Math.hypot(x, y));
+        const { rb } = lays.reduce((best, lay) => off(lay) < off(best) ? lay : best);
         const at = (r, side) => P(C + r * Math.cos(a) - side * Math.sin(a), C + r * Math.sin(a) + side * Math.cos(a));
-        const r1 = Math.max(0, rIn - w), r2 = rOut + w;
+        const r1 = Math.max(0, rb - width / 2 - w), r2 = rb + width / 2 + w;
         return [at(r1, -w), at(r2, -w), at(r2, w), at(r1, w)];
       });
       // Union each set by itself first, so opposite windings can't cancel.
@@ -313,7 +370,7 @@
     ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`
     : `<path d="${d}" fill="${color}"/>`;
 
-  function buildSvg(o, d, rb, preview) {
+  function buildSvg(o, d, lays, preview) {
     const s = fmt(2 * o.R);
     const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">`;
     if (o.negative) {
@@ -323,7 +380,7 @@
     if (preview) {
       parts.push(`<path class="frame-fill" d="${circlePath(o.R, o.R)}"/>`);
       if (!o.outline) parts.push(`<path class="frame-guide" d="${circlePath(o.R, o.R - 0.5)}"/>`);
-      if (rb > 0) parts.push(`<path class="frame-guide" d="${circlePath(o.R, rb)}"/>`);
+      for (const { rb } of lays) parts.push(`<path class="frame-guide" d="${circlePath(o.R, rb)}"/>`);
     }
     if (o.outline) parts.push(`<path d="${circlePath(o.R, o.R - 0.5)}" fill="none" stroke="${o.color}" stroke-width="1"/>`);
     if (d) parts.push(textPath(d, o.color, o.stroke));
@@ -352,33 +409,44 @@
     if (seq !== renderSeq) return;
     $("status").textContent = "";
 
-    const lay = layout(font, o);
+    const all = layout(font, o);
+    // Rings that are too small for the letters are left out.
+    const lays = all.filter((lay) => lay.rb > (o.negative ? outerReach(font, o, o.size) : 0));
     let d = "", held = true;
-    if (!o.negative) d = renderPath(font, lay, o);
-    else if (lay.glyphs.length && lay.rb > outerReach(font, o, o.size)) ({ d, held } = renderNegative(font, lay, o));
-    $("preview").innerHTML = buildSvg(o, d, lay.rb, true);
-    current = d ? { svg: buildSvg(o, d, lay.rb, false), name: o.negative ? "ring-negative.svg" : "ring-text.svg" } : null;
+    if (!o.negative) d = lays.map((lay) => renderPath(font, lay, o)).join("");
+    else if (lays.length) ({ d, held } = renderNegative(font, lays, o));
+    $("preview").innerHTML = buildSvg(o, d, lays, true);
+    current = d ? { svg: buildSvg(o, d, lays, false), name: o.negative ? "ring-negative.svg" : "ring-text.svg" } : null;
     let warn = "";
-    if (o.text && (lay.rb <= 0 || (o.negative && !d))) warn = "The letters are too tall for this radius. Use a smaller font size or a larger radius.";
-    else if (lay.overflow && !o.fill) warn = "The text is longer than the ring, so its ends overlap. Use a smaller font size or a larger radius, or press Fit to ring.";
-    else if (lay.crowded) warn = "The text is longer than the ring, so the letters are squeezed together. Use a smaller font size or a larger radius, or press Fit to ring.";
-    else if (!held) warn = "The text doesn't reach across the ring, so the center isn't joined to the outside and would fall out.";
+    const many = all.length > 1;
+    const subject = many ? "A line is longer than its ring" : o.sequential ? "The lines are longer than the ring" : "The text is longer than the ring";
+    const remedy = "Use a smaller font size or a larger radius, or press Fit to ring.";
+    if (lays.length && lays.length < all.length) warn = `Only the first ${lays.length} of ${all.length} lines fit inside the circle. Use a smaller font size, tighter line spacing or a larger radius.`;
+    else if (lays.length < all.length) warn = "The letters are too tall for this radius. Use a smaller font size or a larger radius.";
+    else if (o.sequential && lays.some((lay) => lay.overflow)) warn = `${subject}, so they overlap. ${remedy}`;
+    else if (!o.fill && lays.some((lay) => lay.overflow)) warn = `${subject}, so its ends overlap. ${remedy}`;
+    else if (lays.some((lay) => lay.crowded)) warn = `${subject}, so the letters are squeezed together. ${remedy}`;
+    else if (!held) warn = many
+      ? "A line doesn't reach across its ring, so the part inside it isn't joined to the outside and would fall out."
+      : "The text doesn't reach across the ring, so the center isn't joined to the outside and would fall out.";
     $("warn").textContent = warn;
     $("downloadBtn").disabled = !current;
   }
 
   // The font size (to 0.5px) at which the text, at its own letter spacing,
-  // just goes once around the ring. The run's length grows in step with the
+  // just goes once around the ring, or with concentric rings, at which every
+  // line fits its own ring. The run's length grows in step with the
   // size and the baseline's circumference shrinks in step with it, so the
   // size can be worked out directly.
   async function fitToRing() {
     const o = readOpts();
-    if (!sequence(o)) return;
+    if (!o.lines.length) return;
     const font = await loadFont(fontFileFor(o));
-    const perPx = runLength(font, o, 1);
     const reachPerPx = outerReach(font, o, 1);
-    if (perPx <= 0) return;
-    const size = 2 * Math.PI * reachRadius(o) / (perPx + 2 * Math.PI * reachPerPx);
+    const pitchPerPx = ringPitch(font, o, 1);
+    const size = Math.min(...runLengths(font, o, 1).map((perPx, i) =>
+      2 * Math.PI * reachRadius(o) / (Math.max(0, perPx) + 2 * Math.PI * (reachPerPx + i * pitchPerPx))));
+    if (!(size > 0 && size < Infinity)) return;
     $("fontSize").value = Math.max(4, Math.min(1000, Math.floor(size * 2) / 2));
   }
 
@@ -399,6 +467,9 @@
     for (const el of document.querySelectorAll("[data-shape]")) {
       el.hidden = (el.dataset.shape === "negative") !== negative;
     }
+    const lines = readLines();
+    $("lineHeightBox").hidden = lines.length < 2 || isSequential(lines);
+    $("spacingBox").hidden = isSequential(lines); // lines on one ring keep their letter spacing
     $("strokeBox").hidden = !isStrokeFont($("font").value);
     const f = FONT_BY_NAME[$("font").value];
     const has = !!(f && f.bold);
