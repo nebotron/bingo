@@ -27,10 +27,15 @@ With a back image, the PDF alternates front and back pages. Print it double-side
 
 - Enter one name per line. To add a smaller second line, such as a table number or meal, put it after a `|` or a tab (`Emma Thompson | Table 4`); two columns pasted from a spreadsheet work as-is.
 - Pick a border: **Pacific Northwest** (the bingo card's vine, ferns, mushrooms and birds) or **Floral vine** (the thimbleberry vine with its white flowers and berries, running all the way round). The vine frame is drawn by `PnwArt.drawFloralFrame` in `pnw-art.js`. Both borders go into the PDF as vector paths, so they print sharp at any size.
+- Or pick the **Bird** design, which has no border and perches a bird on the end of each name. Every name has its own menu: a particular bird, **Random** or no bird. Random birds are dealt out evenly and stay put until you press **Reshuffle random birds**. The page looks at the shape of the last letters to find where both of that bird's feet can rest without covering the name, so each bird sits in its own way.
 - Pick fonts for the name and the second line. A name stays on one line unless it fits much larger on two.
 - Sizes when folded: 3.5 × 2 in or 3.75 × 2.5 in (four per page), or 7 × 4.5 in (one per page), on Letter or A4.
 - Each card prints twice the folded height. The bottom half is the front; the top half carries the same face upside down, so once folded the name reads from both sides of the table. Untick **Print the name on both sides** to leave the back plain.
 - Print at actual size on cardstock, cut along the crop marks and fold along the line between the dashed fold marks.
+
+### Adding a bird
+
+The birds are listed in `birds.js`; the cedar waxwing and song sparrow are cropped from `art/thimbleberry-border.png`, with their lines thickened to print well at a small size. To add one, save a PNG in `birds/` (transparent background, body filled white, cropped close, ideally 1000 pixels or more) and add an entry to `LIST` with its name, height relative to the lettering, the way it faces, and the pixel under each foot where it grips. It then appears in every menu and in the random draw.
 
 ## Circle text
 
@@ -68,4 +73,4 @@ python3 -m http.server
 
 Font outlines come from [opentype.js](https://github.com/opentypejs/opentype.js) 1.3.4 (MIT), vendored in `vendor/`. PDF generation uses [jsPDF](https://github.com/parallax/jsPDF) 2.5.2 (MIT), vendored in `vendor/`. The fonts in `fonts/` are from Google Fonts under the SIL Open Font License (see `fonts/LICENSE-OFL.txt`).
 
-The fonts the PDF tools share are listed in `pdf-fonts.js`, and `pdf-canvas.js` writes the canvas-style artwork into a PDF as vector paths. The pages link `style.css`, `pdf-fonts.js`, `pdf-canvas.js`, `dither.js`, `app.js`, `pnw-art.js`, `namecards.js` and `semicircle.js` with a `?v=` version. When you change one of those files, bump the version in `index.html`, `namecards.html` and `semicircle.html` so browsers don't pair a new page with an old cached script.
+The fonts the PDF tools share are listed in `pdf-fonts.js`, and `pdf-canvas.js` writes the canvas-style artwork into a PDF as vector paths. The pages link `style.css`, `pdf-fonts.js`, `pdf-canvas.js`, `dither.js`, `app.js`, `pnw-art.js`, `birds.js`, `namecards.js` and `semicircle.js` with a `?v=` version. When you change one of those files, bump the version in `index.html`, `namecards.html` and `semicircle.html` so browsers don't pair a new page with an old cached script.
